@@ -76,7 +76,8 @@ window.LexiApp.views = window.LexiApp.views || {};
 
     let activeTab = (params && params.tab) || 'roadmap';
     let roadmapSub = (params && params.tab === 'roadmap' && params.sub) || 'lessons'; // 'lessons' | 'handbooks' | 'gate' | 'resources'
-    let pcbSub = (params && params.tab === 'pcb' && params.sub) || 'levels'; // 'levels' | 'eda' | 'calc' | 'checklist'
+    let pcbSub = (params && params.tab === 'pcb' && params.sub) || 'levels'; // 'levels' | 'stackup' | 'eda' | 'calc' | 'checklist'
+    let pcbStackupTab = 'all'; // 'all' | '2L' | '4L' | '6L' | '8L' | 'rules'
     let pcbLevelFilter = 'all';
     let pcbCalcCurr = 1.5;
     let pcbCalcOz = 1;
@@ -125,12 +126,12 @@ window.LexiApp.views = window.LexiApp.views || {};
       return `
         <section class="emb-hero">
           <div>
-            <span class="emb-hero-kicker">GIA SƯ CÁ NHÂN • LÝ THUYẾT TRỌNG TÂM → THIẾT KẾ PCB → CODE TAY → PHỎNG VẤN</span>
+            <span class="emb-hero-kicker">GIA SƯ CÁ NHÂN • CỐT LÕI CHUYÊN SÂU → PCB 2-4-6-8 LỚP → CODE TAY → PHỎNG VẤN</span>
             <h2>Kỹ thuật &amp; Lập trình Nhúng Toàn Diện (A → B)</h2>
-            <p>Trọn bộ <strong>${summary.lessonsTotal} trang Giáo trình + ${hbLen} Sổ tay</strong>, <strong>Học viện Thiết kế PCB 12 Cấp (EasyEDA · KiCad · Altium · Cadence)</strong>, <strong>${summary.labsTotal} Bài Code tay</strong>, <strong>${summary.quizTotal} Quiz</strong> và <strong>${summary.interviewTotal} câu Phỏng vấn</strong>.</p>
+            <p>Trọn bộ <strong>${summary.lessonsTotal} trang Giáo trình + ${hbLen} Sổ tay chuẩn quốc tế</strong>, <strong>Học viện PCB 12 Cấp &amp; Stackup 2-4-6-8 Lớp (EasyEDA·KiCad·Altium·Cadence)</strong>, <strong>${summary.labsTotal} Bài Code</strong>, <strong>${summary.quizTotal} Quiz</strong> và <strong>${summary.interviewTotal} Phỏng vấn</strong>.</p>
             <div class="emb-hero-actions">
               <button type="button" class="emb-hero-btn primary" data-open-handbooks="1">📓 ${hbLen} Sổ tay &amp; ${summary.lessonsTotal} Bài Lý thuyết</button>
-              <button type="button" class="emb-hero-btn" data-emb-tab="pcb">🔌 PCB 12 Cấp (EasyEDA·KiCad·Altium·Cadence)</button>
+              <button type="button" class="emb-hero-btn" data-emb-tab="pcb">🔌 PCB 12 Cấp · Stackup 2-4-6-8L</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="labs">💻 ${summary.labsTotal} Bài Code (${summary.labsDone}/${summary.labsTotal})</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="interview">🎯 ${summary.interviewTotal} Phỏng Vấn</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="quiz">⚡ Quiz (${summary.quizSolved}/${summary.quizTotal})</button>
@@ -482,6 +483,37 @@ window.LexiApp.views = window.LexiApp.views || {};
                   <pre class="emb-diagram">${esc(extra.diagram)}</pre>
                 </div>
               ` : ''}
+              ${(() => {
+                const cd = lessonPages && lessonPages.coreDeepDives && lessonPages.coreDeepDives[lesson.id];
+                const refs = (cd && cd.refs) || (lessonPages && lessonPages.stageReferences && lessonPages.stageReferences[model.stageKey]) || [];
+                if (!cd && !refs.length) return '';
+                return `
+                  <div class="flex-col gap-3 mt-3" style="padding:0.9rem 1rem; border-radius:10px; background:var(--bg-surface-muted); border:1px solid var(--border-strong); border-left:4px solid #6366f1;">
+                    <div class="font-bold text-sm" style="color:var(--ink-primary);">🔬 Kiến thức Cốt lõi Chuyên sâu &amp; Tài liệu Chuẩn Quốc tế</div>
+                    ${cd && cd.concepts ? `
+                      <div class="flex-col gap-2">
+                        ${cd.concepts.map((c) => `
+                          <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:8px; padding:0.7rem 0.85rem;">
+                            <div class="font-semibold text-sm" style="color:var(--accent-primary); margin-bottom:0.2rem;">▸ ${esc(c.title)}</div>
+                            <div class="text-xs" style="line-height:1.62; color:var(--ink-secondary);">${fmtRich(c.text)}</div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                    ${cd && cd.workedExample ? `
+                      <div class="emb-meta-box" style="background:var(--status-success-bg); border-color:var(--status-success-border); font-size:0.84rem; line-height:1.6;">
+                        <strong>🧮 Ví dụ Tính toán / Áp dụng Thực tế (Số liệu thật):</strong>
+                        <span>${fmtRich(cd.workedExample)}</span>
+                      </div>
+                    ` : ''}
+                    ${refs.length ? `
+                      <div class="text-xs text-muted" style="line-height:1.55;">
+                        <strong>📚 Nguồn chuẩn quốc tế tham khảo thêm:</strong> ${refs.map((r) => esc(r)).join(' · ')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              })()}
             </section>
           ` : ''}
 
@@ -1405,13 +1437,117 @@ window.LexiApp.views = window.LexiApp.views || {};
             </div>
             <div class="tabs sub-tabs" role="tablist" aria-label="Mục con Học viện Thiết kế Mạch PCB">
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'levels' ? 'active' : ''}" data-pcb-sub="levels">📐 ${levels.length} Cấp độ &amp; ${levels.length} Hình minh họa</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'stackup' ? 'active' : ''}" data-pcb-sub="stackup">🧱 Stackup 2 · 4 · 6 · 8 Lớp</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'eda' ? 'active' : ''}" data-pcb-sub="eda">🛠 EasyEDA · KiCad · Altium · Cadence</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'calc' ? 'active' : ''}" data-pcb-sub="calc">📏 Máy tính Luật PCB (IPC-2221)</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'checklist' ? 'active' : ''}" data-pcb-sub="checklist">✅ Checklist ${checks.length} điểm (${checksDone}/${checks.length})</button>
             </div>
           </section>
 
-          ${pcbSub === 'levels' ? `
+          ${pcbSub === 'stackup' && pcbData.stackupStudio ? (() => {
+            const st = pcbData.stackupStudio;
+            const guides = st.layerGuides || [];
+            const showGuides = pcbStackupTab === 'all' ? guides : guides.filter((g) => g.id === pcbStackupTab);
+            const showRules = pcbStackupTab === 'all' || pcbStackupTab === 'rules';
+            return `
+              <section class="card flex-col gap-3" style="border-left:4px solid #6366f1;">
+                <div>
+                  <h4 class="card-title" style="margin:0;">🧱 ${esc(st.title)}</h4>
+                  <p class="text-xs text-muted mt-1" style="margin-bottom:0; line-height:1.55;">${fmtRich(st.subtitle)}</p>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  <button type="button" class="btn btn-sm ${pcbStackupTab === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="all">Tất cả 2 · 4 · 6 · 8 Lớp + Luật Liên tầng</button>
+                  ${guides.map((g) => `<button type="button" class="btn btn-sm ${pcbStackupTab === g.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="${esc(g.id)}">${esc(g.tabLabel)}</button>`).join('')}
+                  <button type="button" class="btn btn-sm ${pcbStackupTab === 'rules' ? 'btn-amber' : 'btn-ghost'}" data-pcb-stackup="rules">⚡ 6 Luật Liên tầng &amp; So sánh</button>
+                </div>
+              </section>
+
+              <div class="flex-col gap-4">
+                ${showGuides.map((g) => `
+                  <article class="card flex-col gap-3" style="border-left:4px solid ${g.id === '8L' ? '#dc2626' : g.id === '6L' ? '#9333ea' : g.id === '4L' ? '#2563eb' : 'var(--accent-cyan)'};">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="badge ${g.id === '8L' ? 'badge-red' : g.id === '6L' ? 'badge-blue' : 'badge-cyan'}">${esc(g.badge)}</span>
+                      <span class="badge badge-neutral">Xưởng: ${esc(g.jlcpcbCode)}</span>
+                    </div>
+                    <h4 class="card-title" style="margin:0; font-size:1.03rem;">${esc(g.title)}</h4>
+                    <div class="text-xs text-muted"><strong>Ứng dụng phù hợp nhất:</strong> ${esc(g.targetUse)}</div>
+
+                    <div class="pcb-why-box">
+                      <strong>💡 Bản chất Điện từ &amp; Lý do Phân bố Lớp:</strong>
+                      <div class="mt-1">${fmtRich(g.whySummary)}</div>
+                    </div>
+
+                    <figure class="pcb-svg-box" style="margin:0;">
+                      ${g.svg}
+                      <figcaption class="pcb-svg-caption"><strong>Mặt cắt Stackup trực quan:</strong> ${esc(g.svgCaption)}</figcaption>
+                    </figure>
+
+                    <div class="flex-col gap-2">
+                      <strong class="text-sm">📋 So sánh các Cấu trúc Xếp lớp Thực tế:</strong>
+                      <div class="grid-2">
+                        ${(g.variants || []).map((v) => `
+                          <div class="emb-meta-box" style="padding:0.75rem; background:var(--bg-surface-muted); border-color:var(--border-strong);">
+                            <strong style="font-size:0.86rem; color:var(--ink-primary);">${esc(v.name)}</strong>
+                            <div class="text-xs mt-1" style="font-family:var(--font-mono); color:var(--accent-cyan);">${esc(v.order)}</div>
+                            <div class="text-xs mt-2" style="line-height:1.55;"><b style="color:var(--status-success);">✓ Ưu điểm:</b> ${fmtRich(v.pros)}</div>
+                            <div class="text-xs mt-1" style="line-height:1.55;"><b style="color:var(--accent-amber);">⚠ Lưu ý:</b> ${fmtRich(v.cons)}</div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+
+                    <div class="flex-col gap-2">
+                      <strong class="text-sm">🗂 Bảng Phân nhiệm Chi tiết Từng Lớp (Layer Assignment):</strong>
+                      <div class="emb-table-wrap">
+                        <table class="emb-table">
+                          <thead>
+                            <tr><th>Lớp</th><th>Vai trò chính</th><th>Đồng</th><th>Mặt tham chiếu / Dây đi</th><th>Lưu ý bắt buộc</th></tr>
+                          </thead>
+                          <tbody>
+                            ${(g.layerTable || []).map((row) => `
+                              <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${fmtRich(cell)}</strong>` : fmtRich(cell)}</td>`).join('')}</tr>
+                            `).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </article>
+                `).join('')}
+
+                ${showRules ? `
+                  <article class="card flex-col gap-3" style="border-left:4px solid #f59e0b;">
+                    <h4 class="card-title" style="margin:0;">⚡ 6 Luật Vàng Phân Bố Liên Tầng (Inter-Layer Distribution Rules)</h4>
+                    <figure class="pcb-svg-box" style="margin:0;">
+                      ${st.interLayerSvg}
+                      <figcaption class="pcb-svg-caption"><strong>Minh họa Liên tầng:</strong> ${esc(st.interLayerSvgCaption)}</figcaption>
+                    </figure>
+                    <div class="grid-2">
+                      ${(st.interLayerRules || []).map((r) => `
+                        <div class="emb-meta-box" style="padding:0.75rem; background:var(--bg-surface-muted); border-color:var(--border-strong);">
+                          <strong style="font-size:0.86rem;">${esc(r.title)}</strong>
+                          <div class="text-xs mt-1" style="line-height:1.58;">${fmtRich(r.desc)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </article>
+
+                  <article class="card flex-col gap-3">
+                    <h4 class="card-title" style="margin:0;">🧭 Bảng Quyết định Chọn Nhanh: 2 Lớp vs 4 Lớp vs 6 Lớp vs 8 Lớp</h4>
+                    <div class="emb-table-wrap">
+                      <table class="emb-table">
+                        <thead><tr>${st.decisionMatrix.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+                        <tbody>
+                          ${st.decisionMatrix.rows.map((row) => `
+                            <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${fmtRich(cell)}</strong>` : fmtRich(cell)}</td>`).join('')}</tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                ` : ''}
+              </div>
+            `;
+          })() : pcbSub === 'levels' ? `
             <div class="flex gap-2 flex-wrap">
               <button type="button" class="btn btn-sm ${pcbLevelFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="all">Tất cả ${levels.length} Cấp độ</button>
               ${levels.map((lv) => `<button type="button" class="btn btn-sm ${pcbLevelFilter === lv.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="${esc(lv.id)}">Cấp ${lv.num}</button>`).join('')}
@@ -1597,7 +1733,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             ${renderHero(summary)}
             <div class="tabs" role="tablist">
               <button type="button" class="tab-btn ${activeTab === 'roadmap' ? 'active' : ''}" data-emb-tab="roadmap">📖 Lý thuyết &amp; Sổ tay (${summary.lessonsDone}/${summary.lessonsTotal})</button>
-              <button type="button" class="tab-btn ${activeTab === 'pcb' ? 'active' : ''}" data-emb-tab="pcb">🔌 Thiết kế Mạch PCB (12 Cấp)</button>
+              <button type="button" class="tab-btn ${activeTab === 'pcb' ? 'active' : ''}" data-emb-tab="pcb">🔌 PCB (12 Cấp · 2-4-6-8L)</button>
               <button type="button" class="tab-btn ${activeTab === 'labs' ? 'active' : ''}" data-emb-tab="labs">💻 Bài tập Lập trình (${summary.labsDone}/${summary.labsTotal})</button>
               <button type="button" class="tab-btn ${activeTab === 'interview' ? 'active' : ''}" data-emb-tab="interview">🎯 Phỏng vấn (${summary.interviewDone}/${summary.interviewTotal})</button>
               <button type="button" class="tab-btn ${activeTab === 'quiz' ? 'active' : ''}" data-emb-tab="quiz">⚡ Quiz (${summary.quizSolved}/${summary.quizTotal})</button>
@@ -2119,6 +2255,12 @@ window.LexiApp.views = window.LexiApp.views || {};
       container.querySelectorAll('[data-pcb-lv]').forEach((btn) => {
         btn.addEventListener('click', () => {
           pcbLevelFilter = btn.getAttribute('data-pcb-lv');
+          paint();
+        });
+      });
+      container.querySelectorAll('[data-pcb-stackup]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pcbStackupTab = btn.getAttribute('data-pcb-stackup');
           paint();
         });
       });

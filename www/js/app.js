@@ -202,6 +202,9 @@ window.LexiApp = window.LexiApp || {};
     }
     const pcbAcad = window.LexiApp.EMBEDDED_PCB_ACADEMY;
     if (pcbAcad && Array.isArray(pcbAcad.levels)) {
+      if ('stackup 2 layer 4 layer 6 layer 8 layer 2 lớp 4 lớp 6 lớp 8 lớp stripline return via rick hartley'.includes(q)) {
+        results.push({ type: 'PCB Stackup', title: 'Toàn tập PCB 2 · 4 · 6 · 8 Lớp & Phân bố Liên tầng', route: 'embedded', params: { tab: 'pcb', sub: 'stackup' } });
+      }
       pcbAcad.levels.forEach((lv) => {
         const hay = `${lv.title} ${lv.badge} ${lv.whyText} ${(lv.rules || []).join(' ')} ${(lv.edaNotes || []).join(' ')}`.toLowerCase();
         if (hay.includes(q) || 'pcb easyeda altium kicad cadence allegro orcad stackup gerber drc emi emc footprint kelvin rf antenna'.includes(q)) {
