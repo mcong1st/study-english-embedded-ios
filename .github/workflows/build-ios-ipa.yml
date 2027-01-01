@@ -1,4 +1,4 @@
-name: Build & Release v1.0.28 (IPA + Windows EXE + Web ZIP)
+name: Build & Release v1.0.29 (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
             cd ios/App && pod install --repo-update
           fi
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.28)
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.29)
         run: |
           ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
           ls -la "$ICON_DIR"
@@ -96,8 +96,8 @@ jobs:
             cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
           fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.28'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '28'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.29'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '29'" ios/App/App/Info.plist || true
 
       - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
         run: |
@@ -137,7 +137,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v1.0.28
+    name: Publish GitHub Release v1.0.29
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -157,30 +157,30 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v1.0.28 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v1.0.29 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.28"
+          TAG="v1.0.29"
           NOTES=$(cat <<'EOF'
-          ## Study EN·EMB v28 — Nâng cấp Kiến thức Cốt lõi Chuyên sâu (70 Bài · 22 Sổ tay) & Toàn tập PCB 2 · 4 · 6 · 8 Lớp
+          ## Study EN·EMB v29 — Giáo trình Nhúng Đa Chương Chuyên Sâu Cho 100% (70/70) Bài Học + PCB 2·4·6·8 Lớp
 
-          ### 1. Mở rộng Chiều sâu & Số lượng Giáo trình Nhúng (52 → 70 Trang Giáo trình · 18 → 22 Sổ tay)
-          - **+18 Bài giảng Cốt lõi Chuyên sâu mới** bám sát giáo trình & Application Note chuẩn quốc tế (*Horowitz & Hill, Joseph Yiu, Eric Bogatin, Rick Hartley, ST RM0090/AN4013/AN4031/AN4839, TI SLVA477B, Richard Barry FreeRTOS, Robert Love Linux Kernel, ISO 14229 UDS*):
-            - **E1 (Nền tảng Điện tử & C):** Op-Amp & Comparator Hysteresis · Cổng CMOS / Noise Margin / Setup-Hold / 2-FF Metastability · Bù 2 / Signed Overflow / Fixed-Point Q15 · Chuỗi biên dịch & Linker Script `.ld` / `Reset_Handler`.
-            - **E2 (Lõi ARM Cortex-M):** Flash Wait States / Bus Matrix / D-Cache Coherency DMA · Exception Stacking 8 thanh ghi / `EXC_RETURN` / Tail-Chaining · Advanced Timer Complementary PWM + Dead-Time + `BKIN` · Circular DMA Ping-Pong (`HT`/`TC`/`IDLE`).
-            - **E3 (Vật lý Phần cứng SI/PI & Đa lớp):** Signal Integrity (`t_r`, `f_knee = 0.5/t_r`, `L_crit`, Phản xạ `Γ`) · Power Integrity (`Z_target`, tụ `SRF` & bẫy Anti-Resonance) · Toàn tập Stackup 2-4-6-8 Lớp & Phân bố Liên tầng.
-            - **E4 (RTOS & Điều khiển):** Bên trong FreeRTOS (`PendSV`, `SysTick`, `MSP` vs `PSP`, TCB) · Atomic `LDREX/STREX`, `BASEPRI`, Memory Barriers (`DMB/DSB/ISB`) & SPSC Lock-Free Ring Buffer · PID Rời rạc (Anti-Windup + Derivative-on-Measurement).
-            - **E5 (An toàn & Pin IoT):** BOR 2.7V + IWDG vs WWDG + Safe State · Tối ưu dòng ngủ `µA` & tính tuổi thọ pin chính xác.
-            - **B2 (Linux & Automotive):** MMU / `ioremap` / `mmap` / `dma_alloc_coherent` · Chuẩn chẩn đoán ô tô UDS (ISO 14229) + ISO-TP (ISO 15765-2) + `0x27` Seed-Key.
-          - **Mỗi bài học** bổ sung mục **🔬 Kiến thức Cốt lõi Chuyên sâu + Ví dụ tính toán số liệu thật + 📚 Nguồn tài liệu chuẩn quốc tế tham khảo**.
-          - Nâng tổng kho luyện tập lên **140 Quiz thực chiến** và **70 Câu Phỏng vấn chuyên sâu** (+ 38 Bài Code tay).
+          ### Điểm nâng cấp bứt phá của bản `v29`
+          - **Phủ kín 70/70 bài giảng Nhúng (200 Chương lý thuyết dài chuyên sâu, trung bình 4.500–5.500+ ký tự/bài — không còn bị ép gọn vào 1 trang ngắn!):**
+            - **Chặng E1 (14/14 bài):** Điện tử cốt lõi (Ohm/Thévenin/RC, MLCC DC Bias/Inductor `I_sat`/5 họ Diode, BJT/MOSFET/Gate Driver/Opto, LDO vs Buck/Pull-up, Op-Amp/Comparator Hysteresis, CMOS/Setup-Hold/Metastability) & C Nhúng (`stdint`/Bitwise, Con trỏ/MMIO/`volatile`, Struct Padding/Endian, Static/Memory Map, Bù 2/Fixed-Point Q15, Linker Script `.ld` & `Reset_Handler`).
+            - **Chặng E2 (15/15 bài):** Kiến trúc ARM Cortex-M, Bus Matrix, Clock Tree/PLL, GPIO `BSRR`, Timer/PWM/Dead-Time/`BKIN`, SAR ADC & Oversampling, UART/RS485/Modbus, NVIC Stacking/Tail-Chaining, I2C Pull-up/9-clock Recovery, SPI 4 Mode/`W25Qxx`, CAN 2.0 Arbitration/Bit Timing, SWD/DWT/Logic Analyzer, Flash Wait States & D-Cache Coherency, Circular DMA Ping-Pong.
+            - **Chặng E3 (11/11 bài):** Power Budget/BOM/Footprint IPC-7351, STM32 Min-Sys (`AN4488`/`AN2867`), PCB 2-4-6-8 Lớp, Hàn SMD & Bring-up 4 bước, Altium Rules, Bảo vệ 4 tầng (PTC/TVS/P-MOSFET/Cách ly), Buck Hot Loop, DFM/PCBA, Signal Integrity (`f_knee`, `L_crit`, `Γ`) & Power Integrity (`Z_target`, `SRF`, Anti-Resonance).
+            - **Chặng E4 (9/9 bài) & E5 (7/7 bài):** Kiến trúc 4 tầng & FSM, FreeRTOS Scheduler/Mutex/Priority Inversion/`PendSV` Context Switch, `LDREX/STREX`/`BASEPRI`/Memory Barriers/SPSC Lock-Free, PID Anti-Windup, CMake/Unity Test, ESP-IDF, Custom Bootloader `VTOR`/A-B Rollback, BLE GAP/GATT/MTU, Giải phẫu HardFault (`CFSR`/`BFAR`/`addr2line`), BOR/IWDG/WWDG & Tối ưu Pin `µA`.
+            - **Hướng B (14/14 bài):** Linux Syscalls/`epoll`/`pthread`/IPC, 4 trụ cột Embedded Linux, `SocketCAN`/TCP Framing, U-Boot `TFTP+NFS`, Device Tree, LKM & Character/Platform Driver/`gpiod`, MMU/`ioremap`/`mmap`/DMA Coherent, Buildroot/Yocto, `systemd` & OTA A/B (`RAUC/Mender`), `dmesg/strace/gdbserver/valgrind`, CAN-FD/MISRA-C/UDS `ISO 14229`/ISO-TP & AUTOSAR Classic + HIL.
+          - **Mỗi bài học đều có cấu trúc giáo trình hoàn chỉnh:**
+            - 📑 **Thanh Mục lục nhảy nhanh từng chương** (đọc dài mượt trên cả Desktop & iPhone)
+            - 📖 **2–3 Chương lý thuyết phân tích sâu bản chất vật lý & silicon**
+            - 🧮 **Ví dụ tính toán / cấu hình thanh ghi số liệu thật**
+            - 🔧 **Tình huống lỗi thực tế trên mạch/Oscilloscope/GDB & cách bắt bệnh**
+            - 📚 **Nguồn sách & Application Note chuẩn quốc tế tham khảo**
+          - **Đi kèm trọn bộ:** Học viện PCB 12 Cấp + **🧱 Tab Stackup 2 · 4 · 6 · 8 Lớp (5 sơ đồ mặt cắt SVG)** + 22 Sổ tay + 38 Bài Code tay + 140 Quiz + 70 Phỏng vấn + Toàn bộ Không gian Tiếng Anh (A0 → Giao tiếp 25 chủ đề → TOEIC & IELTS 8.0+).
 
-          ### 2. Học viện PCB bổ sung Tab riêng: 🧱 Stackup 2 · 4 · 6 · 8 Lớp & Phân bố Liên tầng
-          - **5 sơ đồ mặt cắt SVG trực quan** (2L · 4L Phổ thông vs Rick Hartley EMC · 6L Stripline vs kiểu cũ · 8L Chuẩn vàng DDR/Linux SoM · Return Via chuyển tầng & Đối xứng chống cong bo).
-          - **Bảng phân nhiệm chi tiết từng lớp**, **6 Luật vàng phân bố liên tầng** (`Tight Coupling`, chống `Broadside Crosstalk`, `Return Via GND < 1.5mm`, `Stitching Cap 100nF`, `Đối xứng chống Bow & Twist`, `POFV / Backdrilling Via Stub`), và **Bảng quyết định chọn nhanh 2 vs 4 vs 6 vs 8 lớp** (kèm mã chuẩn JLCPCB `JLC04161H / 06161H / 08161H`).
-
-          ### 3. Trọn bộ 3 file Offline
+          ### Trọn bộ 3 file Offline
           - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline, tự lưu tiến độ mãi mãi.
           - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
           - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc kéo thả Netlify Drop.
@@ -192,12 +192,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study EN·EMB v28 (70 Bài Cốt lõi · PCB 2-4-6-8L · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study EN·EMB v29 (Giáo trình 200 Chương · 70/70 Bài Sâu · PCB 2-4-6-8L · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study EN·EMB v28 (70 Bài Cốt lõi · PCB 2-4-6-8L · IPA · EXE · ZIP)" \
+              --title "Study EN·EMB v29 (Giáo trình 200 Chương · 70/70 Bài Sâu · PCB 2-4-6-8L · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi

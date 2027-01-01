@@ -1387,11 +1387,82 @@ html[data-ws-mode="embedded"] .mobile-bottom-nav .mbn-item.active {
   margin: 0.2rem 0;
 }
 
+/* Multi-Chapter Full Textbook Reading UX (v29) */
+.emb-tb-toc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.emb-tb-toc-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-right: 0.2rem;
+}
+
+.emb-tb-toc-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.emb-tb-toc-btn:hover {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+  color: var(--accent-primary);
+}
+
+.emb-tb-chapter {
+  border-left: 4px solid #6366f1 !important;
+  scroll-margin-top: 72px;
+}
+
+.emb-tb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  margin-top: 0.35rem;
+}
+
+.emb-tb-prose {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.76;
+  color: var(--ink-secondary);
+}
+
+.emb-tb-worked {
+  background: var(--status-success-bg) !important;
+  border-color: var(--status-success-border) !important;
+  border-left: 4px solid var(--status-success) !important;
+  scroll-margin-top: 72px;
+}
+
+.emb-tb-debug {
+  background: var(--accent-amber-soft) !important;
+  border-color: var(--accent-amber-border) !important;
+  border-left: 4px solid #d97706 !important;
+  scroll-margin-top: 72px;
+}
+
 @media print {
   .sidebar,
   .topbar,
   .mobile-bottom-nav,
   .tabs,
+  .emb-tb-toc,
   .emb-hero-actions,
   .emb-page-topbar,
   .emb-page-nav,

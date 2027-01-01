@@ -459,6 +459,10 @@ window.LexiApp.views = window.LexiApp.views || {};
             <div class="flex items-center gap-2 flex-wrap">
               <span class="emb-hero-kicker" style="margin-bottom:0;">${esc(phase.id)} · ${esc(lesson.tag)}</span>
               <span class="badge" style="background:rgba(255,255,255,0.14); color:#f8fafc; border-color:rgba(255,255,255,0.25);">${esc(phase.title)}</span>
+              ${(() => {
+                const tbMeta = window.LexiApp.EMBEDDED_TEXTBOOK && window.LexiApp.EMBEDDED_TEXTBOOK[lesson.id];
+                return tbMeta ? `<span class="badge" style="background:rgba(56,189,248,0.22); color:#e0f2fe; border-color:rgba(56,189,248,0.45);">📚 Giáo trình ${tbMeta.chapters.length} chương · ~${tbMeta.readMin || 12} phút đọc</span>` : '';
+              })()}
             </div>
             <h2>${esc(lesson.title)}</h2>
             <p>${fmtRich(lesson.desc)}</p>
@@ -466,59 +470,83 @@ window.LexiApp.views = window.LexiApp.views || {};
           </header>
 
           <div class="tabs sub-tabs" role="tablist" aria-label="Các mục trong trang bài giảng">
-            <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'theory' ? 'active' : ''}" data-lesson-sub="theory">📖 1. Lý thuyết &amp; Sơ đồ</button>
+            <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'theory' ? 'active' : ''}" data-lesson-sub="theory">📖 1. Giáo trình Lý thuyết &amp; Sơ đồ</button>
             <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'code' ? 'active' : ''}" data-lesson-sub="code">💻 2. Code Tay &amp; Thực hành</button>
             <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'pitfalls' ? 'active' : ''}" data-lesson-sub="pitfalls">⚠ 3. Lỗi &amp; Vibe Coding</button>
             <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'check' ? 'active' : ''}" data-lesson-sub="check">🧠 4. Tự kiểm tra &amp; Lab (${model.labs.length})</button>
             <button type="button" role="tab" class="tab-btn ${lessonSubTab === 'all' ? 'active' : ''}" data-lesson-sub="all">📑 Xem tất cả</button>
           </div>
 
-          ${showTheory && deep ? `
-            <section class="emb-page-section">
-              <h3 class="emb-page-section-title">1. Bản chất Hoạt động Chuyên sâu (Under the hood)</h3>
-              <p class="emb-page-prose">${fmtRich(deep.mechanism)}</p>
-              ${extra && extra.diagram ? `
-                <div>
-                  <div class="text-xs font-semibold text-muted mb-1">Sơ đồ khối / Dạng sóng / Bản đồ bộ nhớ trực quan:</div>
-                  <pre class="emb-diagram">${esc(extra.diagram)}</pre>
+          ${showTheory && deep ? (() => {
+            const tb = (window.LexiApp.EMBEDDED_TEXTBOOK && window.LexiApp.EMBEDDED_TEXTBOOK[lesson.id]) || null;
+            const cd = lessonPages && lessonPages.coreDeepDives && lessonPages.coreDeepDives[lesson.id];
+            const refs = (tb && tb.refs) || (cd && cd.refs) || (lessonPages && lessonPages.stageReferences && lessonPages.stageReferences[model.stageKey]) || [];
+            return `
+              ${tb ? `
+                <nav class="emb-tb-toc" aria-label="Mục lục bài giảng chi tiết">
+                  <span class="emb-tb-toc-label">📑 Mục lục giáo trình:</span>
+                  <button type="button" class="emb-tb-toc-btn" data-scroll-sec="emb-sec-overview">Tổng quan &amp; Sơ đồ</button>
+                  ${tb.chapters.map((ch, ci) => `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="emb-sec-ch-${ci + 1}">Chương ${ci + 1}</button>`).join('')}
+                  ${tb.workedExample ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="emb-sec-worked">🧮 Ví dụ Tính toán</button>` : ''}
+                  ${tb.realWorldDebug ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="emb-sec-debug">🔧 Gỡ lỗi Thực tế</button>` : ''}
+                  ${extra && extra.tableRows && extra.tableRows.length ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="emb-sec-table">📋 Bảng Tra cứu</button>` : ''}
+                </nav>
+              ` : ''}
+
+              <section class="emb-page-section" id="emb-sec-overview">
+                <h3 class="emb-page-section-title">1. Tóm tắt Bản chất Hoạt động (Under the hood) &amp; Sơ đồ Trực quan</h3>
+                <p class="emb-page-prose">${fmtRich(deep.mechanism)}</p>
+                ${extra && extra.diagram ? `
+                  <div>
+                    <div class="text-xs font-semibold text-muted mb-1">Sơ đồ khối / Dạng sóng / Bản đồ bộ nhớ trực quan:</div>
+                    <pre class="emb-diagram">${esc(extra.diagram)}</pre>
+                  </div>
+                ` : ''}
+              </section>
+
+              ${tb ? `
+                <div class="flex-col gap-4">
+                  ${tb.chapters.map((ch, ci) => `
+                    <article class="emb-page-section emb-tb-chapter" id="emb-sec-ch-${ci + 1}">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="badge badge-blue">Phần ${ci + 1}/${tb.chapters.length}</span>
+                        <h3 class="emb-page-section-title" style="margin:0;">${fmtRich(ch.title)}</h3>
+                      </div>
+                      <div class="emb-tb-body">
+                        ${(ch.paragraphs || []).map((para) => `<p class="emb-tb-prose">${fmtRich(para).replace(/\n/g, '<br/>')}</p>`).join('')}
+                      </div>
+                    </article>
+                  `).join('')}
+
+                  ${tb.workedExample ? `
+                    <section class="emb-page-section emb-tb-worked" id="emb-sec-worked">
+                      <h3 class="emb-page-section-title" style="color:var(--status-success);">🧮 Ví dụ Tính toán / Áp dụng Thực tế (Số liệu &amp; Thông số Thật)</h3>
+                      <p class="emb-tb-prose" style="margin:0;">${fmtRich(tb.workedExample).replace(/\n/g, '<br/>')}</p>
+                    </section>
+                  ` : ''}
+
+                  ${tb.realWorldDebug ? `
+                    <section class="emb-page-section emb-tb-debug" id="emb-sec-debug">
+                      <h3 class="emb-page-section-title" style="color:#d97706;">🔧 Tình huống Lỗi Thực tế Trên Mạch &amp; Cách Bắt Bệnh Từng Bước</h3>
+                      <p class="emb-tb-prose" style="margin:0;">${fmtRich(tb.realWorldDebug).replace(/\n/g, '<br/>')}</p>
+                    </section>
+                  ` : ''}
+
+                  ${refs.length ? `
+                    <section class="emb-meta-box" style="background:var(--bg-surface-muted); border-color:var(--border-strong); font-size:0.82rem; line-height:1.6;">
+                      <strong>📚 Nguồn Giáo trình &amp; Application Note Chuẩn Quốc tế Tham khảo thêm:</strong>
+                      <ul style="margin:0.3rem 0 0 0; padding-left:1.15rem;">
+                        ${refs.map((r) => `<li>${esc(r)}</li>`).join('')}
+                      </ul>
+                    </section>
+                  ` : ''}
                 </div>
               ` : ''}
-              ${(() => {
-                const cd = lessonPages && lessonPages.coreDeepDives && lessonPages.coreDeepDives[lesson.id];
-                const refs = (cd && cd.refs) || (lessonPages && lessonPages.stageReferences && lessonPages.stageReferences[model.stageKey]) || [];
-                if (!cd && !refs.length) return '';
-                return `
-                  <div class="flex-col gap-3 mt-3" style="padding:0.9rem 1rem; border-radius:10px; background:var(--bg-surface-muted); border:1px solid var(--border-strong); border-left:4px solid #6366f1;">
-                    <div class="font-bold text-sm" style="color:var(--ink-primary);">🔬 Kiến thức Cốt lõi Chuyên sâu &amp; Tài liệu Chuẩn Quốc tế</div>
-                    ${cd && cd.concepts ? `
-                      <div class="flex-col gap-2">
-                        ${cd.concepts.map((c) => `
-                          <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:8px; padding:0.7rem 0.85rem;">
-                            <div class="font-semibold text-sm" style="color:var(--accent-primary); margin-bottom:0.2rem;">▸ ${esc(c.title)}</div>
-                            <div class="text-xs" style="line-height:1.62; color:var(--ink-secondary);">${fmtRich(c.text)}</div>
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : ''}
-                    ${cd && cd.workedExample ? `
-                      <div class="emb-meta-box" style="background:var(--status-success-bg); border-color:var(--status-success-border); font-size:0.84rem; line-height:1.6;">
-                        <strong>🧮 Ví dụ Tính toán / Áp dụng Thực tế (Số liệu thật):</strong>
-                        <span>${fmtRich(cd.workedExample)}</span>
-                      </div>
-                    ` : ''}
-                    ${refs.length ? `
-                      <div class="text-xs text-muted" style="line-height:1.55;">
-                        <strong>📚 Nguồn chuẩn quốc tế tham khảo thêm:</strong> ${refs.map((r) => esc(r)).join(' · ')}
-                      </div>
-                    ` : ''}
-                  </div>
-                `;
-              })()}
-            </section>
-          ` : ''}
+            `;
+          })() : ''}
 
           ${showTheory && extra && extra.tableRows && extra.tableRows.length ? `
-            <section class="emb-page-section">
+            <section class="emb-page-section" id="emb-sec-table">
               <h3 class="emb-page-section-title">2. ${esc(extra.tableTitle || 'Bảng Tra Cứu Trọng Tâm')}</h3>
               <div class="emb-table-wrap">
                 <table class="emb-table">
@@ -2262,6 +2290,13 @@ window.LexiApp.views = window.LexiApp.views || {};
         btn.addEventListener('click', () => {
           pcbStackupTab = btn.getAttribute('data-pcb-stackup');
           paint();
+        });
+      });
+      container.querySelectorAll('[data-scroll-sec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-scroll-sec');
+          const el = targetId && document.getElementById(targetId);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       });
       [
