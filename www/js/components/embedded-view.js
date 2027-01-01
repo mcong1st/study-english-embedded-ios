@@ -127,10 +127,10 @@ window.LexiApp.views = window.LexiApp.views || {};
           <div>
             <span class="emb-hero-kicker">GIA SƯ CÁ NHÂN • LÝ THUYẾT TRỌNG TÂM → THIẾT KẾ PCB → CODE TAY → PHỎNG VẤN</span>
             <h2>Kỹ thuật &amp; Lập trình Nhúng Toàn Diện (A → B)</h2>
-            <p>Trọn bộ <strong>${summary.lessonsTotal} trang Giáo trình + ${hbLen} Sổ tay</strong>, <strong>Học viện Thiết kế PCB (KiCad · Altium · Cadence)</strong>, <strong>${summary.labsTotal} Bài Code tay</strong>, <strong>${summary.quizTotal} Quiz</strong> và <strong>${summary.interviewTotal} câu Phỏng vấn</strong>.</p>
+            <p>Trọn bộ <strong>${summary.lessonsTotal} trang Giáo trình + ${hbLen} Sổ tay</strong>, <strong>Học viện Thiết kế PCB 12 Cấp (EasyEDA · KiCad · Altium · Cadence)</strong>, <strong>${summary.labsTotal} Bài Code tay</strong>, <strong>${summary.quizTotal} Quiz</strong> và <strong>${summary.interviewTotal} câu Phỏng vấn</strong>.</p>
             <div class="emb-hero-actions">
               <button type="button" class="emb-hero-btn primary" data-open-handbooks="1">📓 ${hbLen} Sổ tay &amp; ${summary.lessonsTotal} Bài Lý thuyết</button>
-              <button type="button" class="emb-hero-btn" data-emb-tab="pcb">🔌 Thiết kế PCB (KiCad·Altium·Cadence)</button>
+              <button type="button" class="emb-hero-btn" data-emb-tab="pcb">🔌 PCB 12 Cấp (EasyEDA·KiCad·Altium·Cadence)</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="labs">💻 ${summary.labsTotal} Bài Code (${summary.labsDone}/${summary.labsTotal})</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="interview">🎯 ${summary.interviewTotal} Phỏng Vấn</button>
               <button type="button" class="emb-hero-btn" data-emb-tab="quiz">⚡ Quiz (${summary.quizSolved}/${summary.quizTotal})</button>
@@ -1404,24 +1404,24 @@ window.LexiApp.views = window.LexiApp.views || {};
               <span class="badge badge-cyan">Checklist đặt xưởng: ${checksDone}/${checks.length}</span>
             </div>
             <div class="tabs sub-tabs" role="tablist" aria-label="Mục con Học viện Thiết kế Mạch PCB">
-              <button type="button" role="tab" class="tab-btn ${pcbSub === 'levels' ? 'active' : ''}" data-pcb-sub="levels">📐 7 Cấp độ &amp; Hình minh họa</button>
-              <button type="button" role="tab" class="tab-btn ${pcbSub === 'eda' ? 'active' : ''}" data-pcb-sub="eda">🛠 KiCad · Altium · Cadence EDA</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'levels' ? 'active' : ''}" data-pcb-sub="levels">📐 ${levels.length} Cấp độ &amp; ${levels.length} Hình minh họa</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'eda' ? 'active' : ''}" data-pcb-sub="eda">🛠 EasyEDA · KiCad · Altium · Cadence</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'calc' ? 'active' : ''}" data-pcb-sub="calc">📏 Máy tính Luật PCB (IPC-2221)</button>
-              <button type="button" role="tab" class="tab-btn ${pcbSub === 'checklist' ? 'active' : ''}" data-pcb-sub="checklist">✅ Checklist 20 điểm (${checksDone}/${checks.length})</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'checklist' ? 'active' : ''}" data-pcb-sub="checklist">✅ Checklist ${checks.length} điểm (${checksDone}/${checks.length})</button>
             </div>
           </section>
 
           ${pcbSub === 'levels' ? `
             <div class="flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm ${pcbLevelFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="all">Tất cả 7 Cấp độ</button>
+              <button type="button" class="btn btn-sm ${pcbLevelFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="all">Tất cả ${levels.length} Cấp độ</button>
               ${levels.map((lv) => `<button type="button" class="btn btn-sm ${pcbLevelFilter === lv.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="${esc(lv.id)}">Cấp ${lv.num}</button>`).join('')}
             </div>
             <div class="flex-col gap-4">
               ${filteredLevels.map((lv) => `
-                <article class="card flex-col gap-3" style="border-left:4px solid ${lv.num >= 5 ? '#6366f1' : 'var(--accent-cyan)'};">
+                <article class="card flex-col gap-3" style="border-left:4px solid ${lv.num >= 9 ? '#dc2626' : lv.num >= 6 ? '#6366f1' : 'var(--accent-cyan)'};">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="badge ${lv.num >= 5 ? 'badge-blue' : 'badge-cyan'}">${esc(lv.badge)}</span>
+                      <span class="badge ${lv.num >= 9 ? 'badge-red' : lv.num >= 6 ? 'badge-blue' : 'badge-cyan'}">${esc(lv.badge)}</span>
                       <span class="badge badge-neutral">${esc(lv.tier)}</span>
                     </div>
                   </div>
@@ -1445,7 +1445,7 @@ window.LexiApp.views = window.LexiApp.views || {};
                   </div>
 
                   <div class="emb-meta-box" style="background:var(--bg-surface-muted); border-color:var(--border-strong);">
-                    <strong>🛠 Cách thao tác trực tiếp trên KiCad · Altium Designer · Cadence EDA:</strong>
+                    <strong>🛠 Cách thao tác trực tiếp trên EasyEDA · KiCad · Altium Designer · Cadence EDA:</strong>
                     <ul style="margin:0.35rem 0 0 0; padding-left:1.15rem; display:flex; flex-direction:column; gap:0.3rem; font-size:0.83rem; line-height:1.55;">
                       ${(lv.edaNotes || []).map((n) => `<li>${fmtRich(n)}</li>`).join('')}
                     </ul>
@@ -1476,7 +1476,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             <section class="card flex-col gap-4">
               <div>
                 <h4 class="card-title" style="margin:0;">📏 Máy tính Thông số Luật PCB Chuẩn IPC-2221</h4>
-                <p class="text-xs text-muted mt-1">Nhập dòng điện, độ dày đồng, độ tăng nhiệt cho phép và điện áp để ra ngay thông số cài vào <strong>KiCad Constraints / Altium Rules / Cadence Constraint Manager</strong>.</p>
+                <p class="text-xs text-muted mt-1">Nhập dòng điện, độ dày đồng, độ tăng nhiệt cho phép và điện áp để ra ngay thông số cài vào <strong>EasyEDA Design Rules / KiCad Constraints / Altium Rules / Cadence Constraint Manager</strong>.</p>
               </div>
               <div class="pcb-calc-grid">
                 <div class="form-field">
@@ -1526,7 +1526,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             <section class="card flex-col gap-3">
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <h4 class="card-title" style="margin:0;">✅ Checklist 20 Điểm Soát Mạch Trước Khi Xuất Gerber Đặt Xưởng</h4>
+                  <h4 class="card-title" style="margin:0;">✅ Checklist ${checks.length} Điểm Soát Mạch Trước Khi Xuất Gerber Đặt Xưởng</h4>
                   <p class="text-xs text-muted mt-1">Hoàn thành: <strong>${checksDone}/${checks.length} điểm</strong> · Tự động lưu trên máy của bạn.</p>
                 </div>
                 <span class="badge ${checksDone === checks.length ? 'badge-green' : 'badge-amber'}">${Math.round((checksDone / Math.max(1, checks.length)) * 100)}% sẵn sàng</span>
@@ -1597,7 +1597,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             ${renderHero(summary)}
             <div class="tabs" role="tablist">
               <button type="button" class="tab-btn ${activeTab === 'roadmap' ? 'active' : ''}" data-emb-tab="roadmap">📖 Lý thuyết &amp; Sổ tay (${summary.lessonsDone}/${summary.lessonsTotal})</button>
-              <button type="button" class="tab-btn ${activeTab === 'pcb' ? 'active' : ''}" data-emb-tab="pcb">🔌 Thiết kế Mạch PCB (7 Cấp)</button>
+              <button type="button" class="tab-btn ${activeTab === 'pcb' ? 'active' : ''}" data-emb-tab="pcb">🔌 Thiết kế Mạch PCB (12 Cấp)</button>
               <button type="button" class="tab-btn ${activeTab === 'labs' ? 'active' : ''}" data-emb-tab="labs">💻 Bài tập Lập trình (${summary.labsDone}/${summary.labsTotal})</button>
               <button type="button" class="tab-btn ${activeTab === 'interview' ? 'active' : ''}" data-emb-tab="interview">🎯 Phỏng vấn (${summary.interviewDone}/${summary.interviewTotal})</button>
               <button type="button" class="tab-btn ${activeTab === 'quiz' ? 'active' : ''}" data-emb-tab="quiz">⚡ Quiz (${summary.quizSolved}/${summary.quizTotal})</button>

@@ -1,0 +1,11 @@
+node_modules/
+ios/
+build/
+Payload/
+dist-assets/
+*.ipa
+*.exe
+*.zip
+*.syso
+win-launcher/www/*
+!win-launcher/www/.gitkeep

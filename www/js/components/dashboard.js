@@ -89,7 +89,7 @@ window.LexiApp.views = window.LexiApp.views || {};
       container.innerHTML = `
         <div class="flex-col gap-6">
           ${(() => {
-            const es = store.getEmbeddedSummary ? store.getEmbeddedSummary() : { lessonsDone: 0, lessonsTotal: 52, lessonsPct: 0, swMastered: 0, swTotal: 15, projectsDone: 0, projectsTotal: 8, labsDone: 0, labsTotal: 38, quizSolved: 0, quizTotal: 100, interviewDone: 0, interviewTotal: 48 };
+            const es = store.getEmbeddedSummary ? store.getEmbeddedSummary() : { lessonsDone: 0, lessonsTotal: 52, lessonsPct: 0, swMastered: 0, swTotal: 15, projectsDone: 0, projectsTotal: 8, labsDone: 0, labsTotal: 38, quizSolved: 0, quizTotal: 120, interviewDone: 0, interviewTotal: 60 };
             const hbTotal = (window.LexiApp.EMBEDDED_INTERVIEW_KIT && window.LexiApp.EMBEDDED_INTERVIEW_KIT.handbooks && window.LexiApp.EMBEDDED_INTERVIEW_KIT.handbooks.length) || 18;
             const pdfUrl = (window.LexiApp.EMBEDDED_DATA && window.LexiApp.EMBEDDED_DATA.pdfUrl) || 'docs/Lo_Trinh_Tieng_Anh_va_Ky_Thuat_Nhung_A_den_B.pdf';
             const commTotal = (window.LexiApp.EMBEDDED_DATA && window.LexiApp.EMBEDDED_DATA.basicCommTopics && window.LexiApp.EMBEDDED_DATA.basicCommTopics.length) || 25;
@@ -137,8 +137,8 @@ window.LexiApp.views = window.LexiApp.views || {};
                     <div class="ws-portal-head">
                       <div>
                         <span class="badge badge-cyan">⚡ KHÔNG GIAN 2 · LẬP TRÌNH NHÚNG (A → B)</span>
-                        <h3 class="ws-portal-title">Điện tử &amp; C → STM32 → PCB → RTOS → Linux</h3>
-                        <p class="text-xs text-muted" style="margin:0;">Ca 2 (90–120p/ngày): Lý thuyết trọng tâm đi đúng hướng → Code tay đa dạng → Phỏng vấn &amp; Quiz.</p>
+                        <h3 class="ws-portal-title">Điện tử &amp; C → STM32 → PCB 12 Cấp → RTOS → Linux</h3>
+                        <p class="text-xs text-muted" style="margin:0;">Ca 2 (90–120p/ngày): Lý thuyết trọng tâm → Thiết kế PCB (EasyEDA/KiCad/Altium/Cadence) → Code tay → Phỏng vấn.</p>
                       </div>
                     </div>
                     <div class="ws-portal-metrics">
@@ -151,14 +151,14 @@ window.LexiApp.views = window.LexiApp.views || {};
                         <span>Bài Code tay đa dạng</span>
                       </div>
                       <div class="ws-portal-metric">
-                        <strong>${es.quizSolved || 0}/${es.quizTotal || 100}</strong>
-                        <span>Quiz · ${es.interviewDone || 0}/${es.interviewTotal || 48} PV</span>
+                        <strong>${es.quizSolved || 0}/${es.quizTotal || 120}</strong>
+                        <span>Quiz · ${es.interviewDone || 0}/${es.interviewTotal || 60} PV</span>
                       </div>
                     </div>
                   </div>
                   <div class="ws-portal-actions">
                     <button type="button" class="btn btn-sm btn-primary" style="background:#0891b2;border-color:#0891b2;" data-jump="embedded" data-section="roadmap">📖 ${es.lessonsTotal} Lý thuyết &amp; ${hbTotal} Sổ tay →</button>
-                    <button type="button" class="btn btn-sm" data-jump="embedded" data-section="pcb">🔌 Thiết kế PCB (KiCad·Altium·Cadence)</button>
+                    <button type="button" class="btn btn-sm" data-jump="embedded" data-section="pcb">🔌 PCB 12 Cấp (EasyEDA·KiCad·Altium·Cadence)</button>
                     <button type="button" class="btn btn-sm" data-jump="embedded" data-section="labs">💻 ${es.labsTotal} Code tay</button>
                     <button type="button" class="btn btn-sm" data-jump="embedded" data-section="interview">🎯 ${es.interviewTotal} Phỏng vấn</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-jump="embedded" data-section="quiz">⚡ ${es.quizTotal} Quiz</button>

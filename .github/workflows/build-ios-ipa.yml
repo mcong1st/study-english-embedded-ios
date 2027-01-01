@@ -1,4 +1,4 @@
-name: Build Unsigned iOS IPA (Study EN EMB v26)
+name: Build & Release v1.0.27 (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -10,7 +10,62 @@ permissions:
   actions: read
 
 jobs:
-  build-ipa:
+  build-web-zip:
+    name: Package Web ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build study-english-vn-updated.zip
+        run: |
+          cd www
+          zip -qry ../study-english-vn-updated.zip .
+          cd ..
+          ls -lh study-english-vn-updated.zip
+
+      - name: Upload Web ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Web-ZIP
+          path: study-english-vn-updated.zip
+          retention-days: 90
+
+  build-win-exe:
+    name: Build Windows Portable EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.22
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Stage Web App & Embed Windows Icon
+        shell: pwsh
+        run: |
+          Copy-Item -Path "www\*" -Destination "win-launcher\www" -Recurse -Force
+          go install github.com/akavel/rsrc@latest
+          $goBin = "$(go env GOPATH)\bin\rsrc.exe"
+          Set-Location win-launcher
+          & $goBin -arch amd64 -ico ..\assets\AppIcon.ico -o rsrc_windows_amd64.syso
+          go build -ldflags="-H windowsgui -s -w" -o ..\StudyEnglishEmbedded-Win.exe .
+          Set-Location ..
+          $item = Get-Item StudyEnglishEmbedded-Win.exe
+          Write-Host "Built StudyEnglishEmbedded-Win.exe: $([math]::Round($item.Length / 1MB, 2)) MB"
+          if ($item.Length -lt 4000000) { throw "EXE unexpectedly small!" }
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-EXE
+          path: StudyEnglishEmbedded-Win.exe
+          retention-days: 90
+
+  build-ios-ipa:
+    name: Build ARM64 iOS IPA
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -30,7 +85,7 @@ jobs:
             cd ios/App && pod install --repo-update
           fi
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.27)
         run: |
           ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
           ls -la "$ICON_DIR"
@@ -41,8 +96,8 @@ jobs:
             cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
           fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.26'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '26'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.27'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '27'" ios/App/App/Info.plist || true
 
       - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
         run: |
@@ -51,7 +106,6 @@ jobs:
           else
             BUILD_TARGET="-project ios/App/App.xcodeproj"
           fi
-          echo "Using: $BUILD_TARGET"
           xcodebuild \
             $BUILD_TARGET \
             -scheme App \
@@ -75,22 +129,77 @@ jobs:
           zip -qry StudyEnglishEmbedded.ipa Payload
           ls -lh StudyEnglishEmbedded.ipa
 
-      - name: Upload StudyEnglishEmbedded.ipa Artifact
+      - name: Upload iOS IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: StudyEnglishEmbedded-iOS-IPA
+          name: iOS-IPA
           path: StudyEnglishEmbedded.ipa
           retention-days: 90
 
-      - name: Publish Direct Download Release (v1.0.26)
+  publish-release:
+    name: Publish GitHub Release v1.0.27
+    needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all 3 distribution files
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-assets
+          merge-multiple: true
+
+      - name: Verify all 3 release files exist
+        run: |
+          ls -lh dist-assets/
+          test -s dist-assets/StudyEnglishEmbedded.ipa
+          test -s dist-assets/StudyEnglishEmbedded-Win.exe
+          test -s dist-assets/study-english-vn-updated.zip
+
+      - name: Publish Release v1.0.27 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.26"
+          TAG="v1.0.27"
+          NOTES=$(cat <<'EOF'
+          ## Study EN·EMB v27 — Trọn bộ 3 bản Offline (iPhone `.ipa` · Windows `.exe` · Web `.zip`)
+
+          ### Nâng cấp đột phá v27 — Học viện Thiết kế Mạch PCB 12 Cấp độ Chuyên sâu
+          - **4 phần mềm EDA thực chiến:** EasyEDA (Std/Pro · LCSC/JLCPCB) · KiCad 8/9 · Altium Designer · Cadence OrCAD/Allegro.
+          - **12 Cấp độ từ Cơ bản → Nâng cao + 12 sơ đồ SVG Đúng/Sai giải thích bản chất vật lý:**
+            1. Quy trình 7 bước & Schematic sạch
+            2. Tìm & chọn đúng linh kiện (BOM): Bẫy DC Bias tụ gốm MLCC (C0G/X7R/Y5V), Derating, MOSFET `R_DS(on)` @ 3.3V, Cuộn cảm `I_sat`, LCSC Basic Parts
+            3. Tạo Footprint chuẩn IPC-7351: 5 lớp bắt buộc, chống lỗi bia mộ (Tombstoning), chia lưới Paste 50–60% cho QFN
+            4. Quy tắc sắp xếp linh kiện (Floorplanning): phân 4 vùng, Decoupling `< 2mm`, Thạch anh `< 5mm`, né V-cut & lỗ ốc
+            5. Bộ luật DRC bắt buộc: Độ rộng dây 1oz IPC-2221, góc vát 45°, Via 0.6/0.3mm, Thermal Relief, an toàn 220V AC (`Clearance/Creepage ≥ 3.5–4mm` + cắt rãnh Slot)
+            6. Mạch Nguồn công nghiệp (LDO, Buck Hot Loop, nút SW, dây FB, bảo vệ 4 tầng)
+            7. Mạch Số & Logic (Trở nối tiếp `22–33Ω` chống Ringing/Overshoot, cấm Floating Pin, Level Shifter 3.3V↔5V, chống Back-powering, RS485/CAN 120Ω)
+            8. Mạch Analog & Cảm biến chính xác (Kelvin Sensing 4 dây trên trở Shunt, lọc RC sát chân ADC, Guard Ring, lọc VDDA/VREF+)
+            9. Mạch RF 2.4GHz / LoRa / GPS (Antenna Keepout cắt trống đồng mọi lớp, đường `50Ω CPWG`, Via Fence `< λ/10`, Pi-Network cân VNA)
+            10. Chống nhiễu EMI / EMC toàn diện (TVS + Common-Mode Choke ngay cửa cáp, mặt L2 Solid GND, lồng Via Stitching Faraday, Luật 20H, hạ GPIO Slew Rate)
+            11. PCB 4–6 lớp, Stackup chuẩn, Controlled Impedance (`50Ω/90Ω/100Ω/120Ω`), luật 3W & cân chiều dài Serpentine
+            12. Xuất DFM/PCBA (`Gerber + Drill + BOM + CPL`) & Quy trình 4 bước cấp nguồn Bring-up không nổ mạch
+          - **Checklist 26 điểm soát mạch trước khi đặt xưởng** + **120 Quiz kỹ thuật** + **60 Câu Phỏng vấn** + **38 Bài Code tay** + **52 Trang Lý thuyết & 18 Sổ tay** + **Toàn bộ Không gian Tiếng Anh (A0 → Giao tiếp 25 chủ đề → TOEIC & IELTS 8.0+)**.
+
+          ### Hướng dẫn dùng nhanh 3 file tải về
+          - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** Tải về nhấp đúp chạy thẳng 1 file duy nhất (100% Offline, tự lưu tiến độ học mãi mãi, không cần cài đặt).
+          - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** Cài trực tiếp qua TrollStore, SideStore, AltStore, ESign hoặc Sideloadly (100% Offline).
+          - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc kéo thả lên Netlify Drop để chạy trên mọi trình duyệt.
+          EOF
+          )
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" StudyEnglishEmbedded.ipa --clobber
+            gh release upload "$TAG" \
+              dist-assets/StudyEnglishEmbedded.ipa \
+              dist-assets/StudyEnglishEmbedded-Win.exe \
+              dist-assets/study-english-vn-updated.zip \
+              --clobber
+            gh release edit "$TAG" --title "Study EN·EMB v27 (iPhone .ipa · Windows .exe · Web .zip)" --notes "$NOTES"
           else
-            gh release create "$TAG" StudyEnglishEmbedded.ipa \
-              --title "Study EN·EMB v26 (iPhone .ipa)" \
-              --notes "Bản cài đặt iOS Offline 100% (ARM64 WKWebView) gồm: Không gian Tiếng Anh (A0→IELTS 8.0+, 25 chủ đề Giao tiếp) + Không gian Nhúng (52 Bài Lý thuyết, 18 Sổ tay, Học viện Thiết kế Mạch PCB KiCad·Altium·Cadence với 7 sơ đồ SVG, 38 Bài Code tay, 54 Câu Phỏng vấn, 110 Quiz). Cài lên iPhone qua TrollStore / SideStore / AltStore / ESign / Sideloadly."
+            gh release create "$TAG" \
+              dist-assets/StudyEnglishEmbedded.ipa \
+              dist-assets/StudyEnglishEmbedded-Win.exe \
+              dist-assets/study-english-vn-updated.zip \
+              --title "Study EN·EMB v27 (iPhone .ipa · Windows .exe · Web .zip)" \
+              --notes "$NOTES"
           fi

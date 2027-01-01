@@ -204,7 +204,7 @@ window.LexiApp = window.LexiApp || {};
     if (pcbAcad && Array.isArray(pcbAcad.levels)) {
       pcbAcad.levels.forEach((lv) => {
         const hay = `${lv.title} ${lv.badge} ${lv.whyText} ${(lv.rules || []).join(' ')} ${(lv.edaNotes || []).join(' ')}`.toLowerCase();
-        if (hay.includes(q) || 'pcb altium kicad cadence allegro orcad stackup gerber drc'.includes(q)) {
+        if (hay.includes(q) || 'pcb easyeda altium kicad cadence allegro orcad stackup gerber drc emi emc footprint kelvin rf antenna'.includes(q)) {
           results.push({ type: 'Thiết kế PCB', title: `Cấp ${lv.num}: ${lv.title}`, route: 'embedded', params: { tab: 'pcb' } });
         }
       });
