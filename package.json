@@ -1,0 +1,16 @@
+{
+  "name": "study-english-embedded-ios",
+  "version": "1.0.26",
+  "private": true,
+  "description": "Offline iOS WKWebView App (Study English A0->IELTS + Embedded Systems A->B)",
+  "scripts": {
+    "cap:sync": "npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  }
+}

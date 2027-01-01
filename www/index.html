@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light" data-ws-mode="english">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f294d" />
+  <meta name="description" content="Study English &amp; Embedded — 2 Không gian học tập độc lập: Tiếng Anh (Mất gốc → Giao tiếp → TOEIC → IELTS 8.0+) &amp; Kỹ thuật Nhúng (52 Lý thuyết + 18 Sổ tay, 38 Code tay, 48 Phỏng vấn, 100 Quiz)." />
+  <meta property="og:title" content="Study English &amp; Embedded · Tiếng Anh A0→8.0+ &amp; Lập trình Nhúng A→B" />
+  <meta property="og:description" content="Giao diện 2 không gian rõ ràng: Tiếng Anh (4 kỹ năng, TOEIC/IELTS, Flashcard) và Kỹ thuật Nhúng (52 bài lý thuyết, 18 sổ tay, 38 bài code, 48 phỏng vấn, 100 quiz)." />
+  <meta property="og:type" content="website" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Study EN·EMB" />
+  <link rel="manifest" href="manifest.json?v=26" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <title>Study English &amp; Embedded · Tiếng Anh A0→8.0+ &amp; Lập trình Nhúng A→B</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/club.css" />
+  <link rel="stylesheet" href="css/embedded.css?v=26" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <div class="brand-crest" aria-hidden="true" style="background:linear-gradient(135deg,#0f294d,#1d4ed8,#0891b2);color:#fff;">SE</div>
+          <div>
+            <span class="brand-title">Study EN · EMB</span>
+            <span class="brand-subtitle">Tiếng Anh &amp; Lập trình Nhúng</span>
+          </div>
+        </div>
+        <button id="sidebar-close-btn" class="btn btn-ghost btn-icon sidebar-close-btn" type="button" aria-label="Đóng menu">✕</button>
+      </div>
+
+      <!-- Dual-Track Workspace Switcher -->
+      <div class="ws-switcher" role="tablist" aria-label="Chuyển không gian học tập">
+        <button type="button" role="tab" class="ws-switch-btn active" data-ws="english">🇬🇧 Tiếng Anh</button>
+        <button type="button" role="tab" class="ws-switch-btn" data-ws="embedded">⚡ Nhúng A→B</button>
+      </div>
+
+      <!-- Context-Aware Progress Widget: English -->
+      <div id="sidebar-ws-english-widget" class="sidebar-band-widget" aria-live="polite">
+        <div class="sidebar-band-row">
+          <span class="sidebar-band-label">🇬🇧 Chặng Tiếng Anh</span>
+          <span id="sidebar-target-label" class="sidebar-band-target">Mục tiêu 8.0</span>
+        </div>
+        <div class="sidebar-band-row mt-1">
+          <span id="sidebar-band-value" class="sidebar-band-value">1 / 6</span>
+          <span id="sidebar-stage-pill" class="badge badge-blue">A0 · Phase 1</span>
+        </div>
+        <div class="progress-track mt-2" role="progressbar" id="sidebar-band-bar-wrap" aria-valuemin="0" aria-valuemax="6" aria-valuenow="1">
+          <div id="sidebar-band-bar" class="progress-fill" style="width: 16%"></div>
+        </div>
+      </div>
+
+      <!-- Context-Aware Progress Widget: Embedded -->
+      <div id="sidebar-ws-embedded-widget" class="sidebar-band-widget" aria-live="polite" style="border-color:var(--accent-cyan-border);">
+        <div class="sidebar-band-row">
+          <span class="sidebar-band-label" style="color:var(--accent-cyan);">⚡ Tiến độ Nhúng</span>
+          <span id="sidebar-emb-sub" class="sidebar-band-target">38 Code · 100 Quiz</span>
+        </div>
+        <div class="sidebar-band-row mt-1">
+          <span id="sidebar-emb-value" class="sidebar-band-value" style="color:var(--accent-cyan);">0%</span>
+          <span id="sidebar-emb-pill" class="badge badge-cyan">0/52 Lý thuyết</span>
+        </div>
+        <div class="progress-track mt-2" role="progressbar" id="sidebar-emb-bar-wrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="sidebar-emb-bar" class="progress-fill" style="width: 0%; background:var(--accent-cyan);"></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Danh mục học tập">
+        <button class="nav-item active" type="button" data-route="dashboard">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span class="nav-label">Tổng quan 2 Mảng</span>
+        </button>
+
+        <!-- NHÓM 1: KHÔNG GIAN TIẾNG ANH -->
+        <div class="ws-nav-group" data-ws-group="english">
+          <div class="nav-section-label en-label"><span>🇬🇧 Học Tiếng Anh</span><span>A0 → 8.0+</span></div>
+
+          <button class="nav-item" type="button" data-route="roadmap">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <span class="nav-label">Lộ trình Tiếng Anh</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="grammar">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span class="nav-label">Ngữ pháp trọng tâm</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="daily-vocab">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 15h4"/></svg>
+            <span class="nav-label">Kho từ vựng &amp; SRS</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="skills">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+            <span class="nav-label">Luyện 4 Kỹ năng</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="tests">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="nav-label">Luyện thi IELTS · TOEIC</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="club">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="nav-label">Flashcard &amp; Radio</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="media">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span class="nav-label">Thư viện nghe</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="mistakes">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span class="nav-label">Sổ tay lỗi sai</span>
+            <span id="sidebar-mistake-badge" class="nav-badge zero">0</span>
+          </button>
+        </div>
+
+        <!-- NHÓM 2: KHÔNG GIAN LẬP TRÌNH NHÚNG -->
+        <div class="ws-nav-group" data-ws-group="embedded">
+          <div class="nav-section-label emb-label"><span>⚡ Lập trình Nhúng</span><span>Hướng A → B</span></div>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="roadmap">
+            <span aria-hidden="true">📖</span>
+            <span class="nav-label">52 Lý thuyết &amp; 18 Sổ tay</span>
+            <span id="sidebar-embedded-badge" class="nav-badge" style="background:var(--accent-cyan-soft);color:var(--accent-cyan);border:1px solid var(--accent-cyan-border);">A→B</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="pcb">
+            <span aria-hidden="true">🔌</span>
+            <span class="nav-label">Thiết kế PCB (KiCad·Altium·Cadence)</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="labs">
+            <span aria-hidden="true">💻</span>
+            <span class="nav-label">38 Bài Code tay đa dạng</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="interview">
+            <span aria-hidden="true">🎯</span>
+            <span class="nav-label">54 Câu Phỏng vấn</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="quiz">
+            <span aria-hidden="true">⚡</span>
+            <span class="nav-label">110 Quiz &amp; Thi 15 câu</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="software">
+            <span aria-hidden="true">🔧</span>
+            <span class="nav-label">Phần mềm &amp; Bộ Kit</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="projects">
+            <span aria-hidden="true">🚀</span>
+            <span class="nav-label">8 Đồ án Thực chiến</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="schedule">
+            <span aria-hidden="true">📅</span>
+            <span class="nav-label">Lịch 2–3h &amp; 18 Tháng</span>
+          </button>
+
+          <button class="nav-item" type="button" data-route="embedded" data-emb-sub="english">
+            <span aria-hidden="true">📘</span>
+            <span class="nav-label">Tiếng Anh Nhúng (25 chủ đề)</span>
+          </button>
+        </div>
+
+        <div class="nav-section-label"><span>⚙ Hệ thống</span></div>
+        <button class="nav-item" type="button" data-route="settings">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-label">Cài đặt &amp; Cài iPhone</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="private-dot" aria-hidden="true"></span>
+        <span>Học Offline · Lưu trên máy này</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menu-toggle-btn" class="btn btn-icon menu-toggle-btn" type="button" aria-label="Mở menu điều hướng" aria-expanded="false">☰</button>
+          <div class="topbar-ws-pill" role="tablist" aria-label="Chuyển nhanh Tiếng Anh / Nhúng">
+            <button type="button" role="tab" class="topbar-ws-btn active" data-ws="english">🇬🇧 <span class="ws-long">Tiếng Anh</span></button>
+            <button type="button" role="tab" class="topbar-ws-btn" data-ws="embedded">⚡ <span class="ws-long">Nhúng</span></button>
+          </div>
+          <h1 id="topbar-title" class="topbar-title">Tổng quan học tập</h1>
+        </div>
+        <div class="global-search-wrap">
+          <input type="search" id="global-search-input" class="input global-search-input" placeholder="Tìm từ vựng, sổ tay, code, phỏng vấn... (Ctrl+K)" autocomplete="off" aria-label="Tìm kiếm toàn hệ thống" />
+          <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Kết quả tìm kiếm"></div>
+        </div>
+        <div class="topbar-right">
+          <button id="notif-btn" class="btn btn-sm btn-icon notif-btn" type="button" aria-label="Thông báo học tập" title="Thông báo học tập">
+            <span aria-hidden="true">🔔</span>
+            <span id="notif-badge" class="notif-dot" style="display:none;"></span>
+          </button>
+          <span id="streak-chip" class="streak-chip" title="Chuỗi ngày học liên tiếp">
+            <span aria-hidden="true">🔥</span>
+            <span id="streak-count">0</span>
+            <span class="streak-text-long">ngày</span>
+          </span>
+          <button id="theme-toggle-btn" class="btn btn-sm" type="button" aria-label="Đổi giao diện sáng tối">
+            <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+            <span id="theme-toggle-label">Tối</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Context-Aware Mobile Bottom Navigation (iPhone / Android <= 640px) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Điều hướng nhanh trên điện thoại">
+    <div class="mbn-group" data-mbn-ws="english">
+      <button type="button" class="mbn-item active" data-route="dashboard">
+        <span class="mbn-icon" aria-hidden="true">🏠</span>
+        <span class="mbn-label">Tổng quan</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="roadmap">
+        <span class="mbn-icon" aria-hidden="true">📘</span>
+        <span class="mbn-label">Tiếng Anh</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="tests">
+        <span class="mbn-icon" aria-hidden="true">🎓</span>
+        <span class="mbn-label">Phòng thi</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="club">
+        <span class="mbn-icon" aria-hidden="true">🗂</span>
+        <span class="mbn-label">Flashcard</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="embedded" data-emb-sub="roadmap">
+        <span class="mbn-icon" aria-hidden="true">⚡</span>
+        <span class="mbn-label">Sang Nhúng</span>
+      </button>
+    </div>
+    <div class="mbn-group" data-mbn-ws="embedded">
+      <button type="button" class="mbn-item" data-route="dashboard">
+        <span class="mbn-icon" aria-hidden="true">🏠</span>
+        <span class="mbn-label">Tổng quan</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="embedded" data-emb-sub="roadmap">
+        <span class="mbn-icon" aria-hidden="true">📖</span>
+        <span class="mbn-label">Lý thuyết</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="embedded" data-emb-sub="labs">
+        <span class="mbn-icon" aria-hidden="true">💻</span>
+        <span class="mbn-label">38 Code</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="embedded" data-emb-sub="interview">
+        <span class="mbn-icon" aria-hidden="true">🎯</span>
+        <span class="mbn-label">Phỏng vấn</span>
+      </button>
+      <button type="button" class="mbn-item" data-route="embedded" data-emb-sub="quiz">
+        <span class="mbn-icon" aria-hidden="true">⚡</span>
+        <span class="mbn-label">110 Quiz</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Accessible Modal -->
+  <div id="modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true">
+    <div class="modal-panel" id="modal-panel">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">Hộp thoại</h2>
+        <button id="modal-close-btn" class="btn btn-ghost btn-icon" type="button" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Live Toasts -->
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Scripts loaded strictly in defer order (works via file:// and http://) -->
+  <script defer src="js/data/curriculum-stages-1-3.js"></script>
+  <script defer src="js/data/curriculum-stages-4-5.js"></script>
+  <script defer src="js/data/phase-0-foundation.js"></script>
+  <script defer src="js/data/curriculum-grammar-expansion.js"></script>
+  <script defer src="js/data/curriculum-grammar-deep.js"></script>
+  <script defer src="js/data/grammar-library.js"></script>
+  <script defer src="js/data/daily-vocab-bank.js"></script>
+  <script defer src="js/data/vocab-mega-pack.js"></script>
+  <script defer src="js/data/vocab-oxford-core.js"></script>
+  <script defer src="js/data/vocab-ielts-toeic-master.js"></script>
+  <script defer src="js/data/exam-bank-toeic-ielts.js"></script>
+  <script defer src="js/data/toeic-full-listening.js"></script>
+  <script defer src="js/data/toeic-full-reading.js"></script>
+  <script defer src="js/data/ielts-full-listening.js"></script>
+  <script defer src="js/data/ielts-full-reading.js"></script>
+  <script defer src="js/data/exam-set-2-toeic.js"></script>
+  <script defer src="js/data/exam-set-2-ielts.js"></script>
+  <script defer src="js/data/ielts-extension.js"></script>
+  <script defer src="js/data/ielts-band-exams.js"></script>
+  <script defer src="js/data/phrase-path.js"></script>
+  <script defer src="js/data/skills-data.js"></script>
+  <script defer src="js/data/skills-data-expansion.js"></script>
+  <script defer src="js/data/skills-mega-expansion.js"></script>
+  <script defer src="js/data/media-data.js"></script>
+  <script defer src="js/data/study-path.js"></script>
+  <script defer src="js/data/diagnostic.js"></script>
+  <script defer src="js/data/graded-practice.js"></script>
+  <script defer src="js/data/band-series.js"></script>
+  <script defer src="js/data/real-english.js"></script>
+  <script defer src="js/data/lesson-notes.js"></script>
+  <script defer src="js/data/word-lab.js"></script>
+  <script defer src="js/data/ipa-audio.js"></script>
+  <script defer src="js/data/embedded-data.js?v=26"></script>
+  <script defer src="js/data/embedded-deep-theory.js?v=26"></script>
+  <script defer src="js/data/embedded-coding-labs.js?v=26"></script>
+  <script defer src="js/data/embedded-expansion.js?v=26"></script>
+  <script defer src="js/data/embedded-lesson-pages.js?v=26"></script>
+  <script defer src="js/data/embedded-interview-quiz.js?v=26"></script>
+  <script defer src="js/data/embedded-v24-pack.js?v=26"></script>
+  <script defer src="js/data/embedded-v25-pack.js?v=26"></script>
+  <script defer src="js/data/embedded-pcb-academy.js?v=26"></script>
+  <script defer src="js/speech.js"></script>
+  <script defer src="js/store.js?v=26"></script>
+  <script defer src="js/practice-feedback.js"></script>
+  <script defer src="js/components/quiz-engine.js"></script>
+  <script defer src="js/components/dashboard.js?v=26"></script>
+  <script defer src="js/components/roadmap.js?v=26"></script>
+  <script defer src="js/components/grammar-view.js?v=26"></script>
+  <script defer src="js/components/skills-studio.js"></script>
+  <script defer src="js/components/media-studio.js?v=26"></script>
+  <script defer src="js/components/real-english.js"></script>
+  <script defer src="js/components/daily-vocab.js"></script>
+  <script defer src="js/components/ielts-sim.js"></script>
+  <script defer src="js/data/full-papers.js"></script>
+  <script defer src="js/components/paper-room.js"></script>
+  <script defer src="js/components/tests-view.js?v=26"></script>
+  <script defer src="js/components/club.js"></script>
+  <script defer src="js/components/mistake-vault.js?v=26"></script>
+  <script defer src="js/components/settings.js?v=26"></script>
+  <script defer src="js/components/embedded-view.js?v=26"></script>
+  <script defer src="js/app.js?v=26"></script>
+</body>
+</html>

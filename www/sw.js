@@ -1,0 +1,121 @@
+const CACHE_NAME = 'study-english-offline-v26';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json?v=26',
+  './icons/icon.svg',
+  './icons/apple-touch-icon.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './css/tokens.css',
+  './css/base.css',
+  './css/components.css',
+  './css/club.css',
+  './css/embedded.css?v=26',
+  './js/data/curriculum-stages-1-3.js',
+  './js/data/curriculum-stages-4-5.js',
+  './js/data/phase-0-foundation.js',
+  './js/data/curriculum-grammar-expansion.js',
+  './js/data/curriculum-grammar-deep.js',
+  './js/data/grammar-library.js',
+  './js/data/daily-vocab-bank.js',
+  './js/data/vocab-mega-pack.js',
+  './js/data/vocab-oxford-core.js',
+  './js/data/vocab-ielts-toeic-master.js',
+  './js/data/exam-bank-toeic-ielts.js',
+  './js/data/toeic-full-listening.js',
+  './js/data/toeic-full-reading.js',
+  './js/data/ielts-full-listening.js',
+  './js/data/ielts-full-reading.js',
+  './js/data/exam-set-2-toeic.js',
+  './js/data/exam-set-2-ielts.js',
+  './js/data/ielts-extension.js',
+  './js/data/ielts-band-exams.js',
+  './js/data/phrase-path.js',
+  './js/data/skills-data.js',
+  './js/data/skills-data-expansion.js',
+  './js/data/skills-mega-expansion.js',
+  './js/data/media-data.js',
+  './js/data/study-path.js',
+  './js/data/diagnostic.js',
+  './js/data/graded-practice.js',
+  './js/data/band-series.js',
+  './js/data/real-english.js',
+  './js/components/real-english.js',
+  './js/data/lesson-notes.js',
+  './js/data/word-lab.js',
+  './js/data/ipa-audio.js',
+  './js/data/embedded-data.js?v=26',
+  './js/data/embedded-deep-theory.js?v=26',
+  './js/data/embedded-coding-labs.js?v=26',
+  './js/data/embedded-expansion.js?v=26',
+  './js/data/embedded-lesson-pages.js?v=26',
+  './js/data/embedded-interview-quiz.js?v=26',
+  './js/data/embedded-v24-pack.js?v=26',
+  './js/data/embedded-v25-pack.js?v=26',
+  './js/data/embedded-pcb-academy.js?v=26',
+  './js/speech.js',
+  './js/store.js?v=26',
+  './js/practice-feedback.js',
+  './js/components/quiz-engine.js',
+  './js/components/dashboard.js?v=26',
+  './js/components/roadmap.js?v=26',
+  './js/components/grammar-view.js?v=26',
+  './js/components/skills-studio.js',
+  './js/components/media-studio.js?v=26',
+  './js/components/daily-vocab.js',
+  './js/components/ielts-sim.js',
+  './js/data/full-papers.js',
+  './icons/toeic-scenes.png',
+  './js/components/paper-room.js',
+  './js/components/tests-view.js?v=26',
+  './js/components/club.js',
+  './js/components/mistake-vault.js?v=26',
+  './js/components/settings.js?v=26',
+  './js/components/embedded-view.js?v=26',
+  './js/app.js?v=26'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.all(
+        CORE_ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      ))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isCodeAsset = /\.(html|js|css)$/.test(url.pathname) || url.pathname === '/';
+  const netReq = isCodeAsset ? new Request(req, { cache: 'no-cache' }) : req;
+
+  event.respondWith(
+    fetch(netReq)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+  );
+});

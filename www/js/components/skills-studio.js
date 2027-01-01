@@ -1,0 +1,1399 @@
+window.LexiApp = window.LexiApp || {};
+window.LexiApp.views = window.LexiApp.views || {};
+
+(function () {
+  function esc(str) {
+    return window.LexiApp.components.quizEngine.escapeHtml(str);
+  }
+
+  let activeTimer = null;
+  let activeRecognition = null;
+
+  function stopExtras() {
+    if (activeTimer) {
+      clearInterval(activeTimer);
+      activeTimer = null;
+    }
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) { /* ignore */ }
+      activeRecognition = null;
+    }
+    if (window.LexiApp.speech) window.LexiApp.speech.stop();
+    if (window.LexiApp.components && window.LexiApp.components.quizEngine) {
+      window.LexiApp.components.quizEngine.cleanup();
+    }
+  }
+
+  function countWords(text) {
+    const clean = (text || '').trim();
+    if (!clean) return 0;
+    return clean.split(/\s+/).filter(Boolean).length;
+  }
+
+  function normalizeTokens(text) {
+    return (text || '')
+      .toLowerCase()
+      .replace(/[.,!?;:"'()—–-]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+
+  function analyzeDictation(target, input) {
+    const tTokens = normalizeTokens(target);
+    const uTokens = normalizeTokens(input);
+    const uUsed = new Array(uTokens.length).fill(false);
+
+    let matches = 0;
+    const targetResult = tTokens.map((word) => {
+      const foundIdx = uTokens.findIndex((uw, i) => !uUsed[i] && uw === word);
+      if (foundIdx !== -1) {
+        uUsed[foundIdx] = true;
+        matches += 1;
+        return { word, ok: true };
+      }
+      return { word, ok: false };
+    });
+
+    const extra = uTokens.filter((_, i) => !uUsed[i]);
+    const accuracy = tTokens.length ? Math.round((matches / tTokens.length) * 100) : 0;
+    return { accuracy, targetResult, extra, matches, total: tTokens.length };
+  }
+
+  function buildWordListenQuestions(items) {
+    return items.map((it, idx) => {
+      const rawOpts = [it.word, ...it.distractors];
+      // Deterministic shuffle
+      const correctPos = (idx * 3 + 1) % rawOpts.length;
+      const ordered = [];
+      let dIdx = 0;
+      for (let i = 0; i < rawOpts.length; i++) {
+        if (i === correctPos) ordered.push(it.word);
+        else ordered.push(it.distractors[dIdx++]);
+      }
+      const optionExplanations = ordered.map((w) => {
+        if (w === it.word) {
+          return `Đúng: "${it.word}" (${it.ipa}) nghĩa là "${it.meaning}". ${it.pairNote}`;
+        }
+        const dm = (it.distractorMeanings && it.distractorMeanings[w]) || 'từ gây nhiễu gần âm';
+        return `Sai: "${w}" nghĩa là ${dm}, không phải từ bạn vừa nghe "${it.word}" (${it.ipa}).`;
+      });
+      return {
+        id: `wl-q-${it.id}`,
+        category: 'listening',
+        topic: `Nghe từ · Band ${it.band}`,
+        audioWord: it.word,
+        prompt: `Bấm "🔊 Nghe từ" bên trên rồi chọn đúng từ bạn vừa nghe (gợi ý nghĩa: ${it.meaning}):`,
+        options: ordered,
+        correctIndex: correctPos,
+        optionExplanations,
+        ruleSummary: `${it.word} ${it.ipa} — ${it.pairNote}`,
+        ieltsTip: 'Nghe kỹ nguyên âm dài/ngắn (/iː/ vs /ɪ/), âm câm (hour, receipt, subtle, paradigm) và trọng âm (-teen vs -ty).',
+        stageLevel: it.stageId
+      };
+    });
+  }
+
+  function analyzeWriting(text, minWords) {
+    const raw = (text || '').trim();
+    const words = countWords(raw);
+    const sentences = raw ? raw.split(/[.!?]+/).filter((s) => s.trim().length > 2).length : 0;
+    const lower = raw.toLowerCase();
+    const tokens = normalizeTokens(raw);
+    const uniqueTokens = new Set(tokens);
+    const lexicalDiversity = tokens.length ? Math.round((uniqueTokens.size / tokens.length) * 100) : 0;
+
+    const issues = [];
+    const upgrades = [];
+    const strengths = [];
+
+    if (words < minWords) {
+      issues.push(`Độ dài hiện tại là <strong>${words} từ</strong> (chưa đạt mức tối thiểu <strong>${minWords} từ</strong> của đề bài).`);
+    } else {
+      strengths.push(`Đạt yêu cầu độ dài: <strong>${words} / ${minWords}+ từ</strong> (${sentences} câu).`);
+    }
+
+    const trapRules = [
+      { re: /\bdespite of\b/i, msg: 'Lỗi <strong>"despite of"</strong> → đổi thành <strong>"despite"</strong> (không có "of") hoặc <strong>"in spite of"</strong>.' },
+      { re: /\bmore\s+(better|easier|cheaper|faster|harder|bigger|smaller)\b/i, msg: 'Lỗi so sánh kép <strong>"more + adj-er"</strong> → chỉ giữ <strong>adj-er</strong> hoặc thêm "far/much" phía trước.' },
+      { re: /\binformations\b/i, msg: '<strong>"informations"</strong> sai (danh từ không đếm được) → đổi thành <strong>"information"</strong>.' },
+      { re: /\badvices\b/i, msg: '<strong>"advices"</strong> sai (danh từ không đếm được) → đổi thành <strong>"advice"</strong> hoặc "pieces of advice".' },
+      { re: /\bequipments\b/i, msg: '<strong>"equipments"</strong> sai (không đếm được) → đổi thành <strong>"equipment"</strong>.' },
+      { re: /\bdidn't\s+(went|saw|ate|made|had|took|wrote|spoke)\b/i, msg: 'Lỗi chia đôi quá khứ sau <strong>"didn\'t"</strong> → động từ phải về nguyên thể (go, see, eat, make...).' },
+      { re: /\bwas\s+(happened|occurred|increased|decreased|risen)\b/i, msg: 'Lỗi chia bị động cho nội động từ (<strong>happened/occurred/increased...</strong>) → dùng dạng chủ động!' },
+      { re: /\bdepend\s+of\b/i, msg: 'Lỗi giới từ <strong>"depend of"</strong> → đổi thành <strong>"depend on / hinge upon"</strong>.' },
+      { re: /\bsolution\s+for\b/i, msg: 'Lỗi giới từ <strong>"solution for"</strong> → chuẩn học thuật là <strong>"solution to"</strong>.' },
+      { re: /\balthough\b[^.!?]*,\s*but\b/i, msg: 'Lỗi lặp liên từ <strong>"although ..., but ..."</strong> → bỏ chữ <strong>"but"</strong>.' },
+      { re: /\breason\s+is\s+because\b/i, msg: 'Lỗi lặp nghĩa <strong>"the reason is because"</strong> → sửa thành <strong>"the reason is that"</strong>.' },
+      { re: /\balbeit\s+(he|she|it|they|we|the\s+\w+\s+(is|are|was|were))\b/i, msg: 'Cảnh báo <strong>"albeit + S + V"</strong> → albeit chỉ đi với cụm tính từ/giới từ ngắn (không đi mệnh đề đầy đủ).' },
+      { re: /\bsuggest\s+(me|him|her|us|them|someone|students|people)\s+to\b/i, msg: 'Lỗi <strong>"suggest + O + to V"</strong> → đổi thành <strong>"suggest + V-ing"</strong> hoặc <strong>"suggest that + S + V"</strong>.' },
+      { re: /,\s*(however|therefore|moreover|consequently)\s*,/i, msg: 'Cảnh báo <strong>Comma Splice</strong> với trạng từ liên kết → thay dấu phẩy trước bằng <strong>dấu chấm phẩy (;)</strong> hoặc tách câu (.)!' }
+    ];
+    trapRules.forEach((r) => {
+      if (r.re.test(raw)) issues.push(r.msg);
+    });
+
+    const upgradeRules = [
+      { re: /\ba lot of\b|\blots of\b/i, from: 'a lot of', to: 'substantial / numerous / considerable' },
+      { re: /\bvery good\b/i, from: 'very good', to: 'compelling / effective / beneficial / commendable' },
+      { re: /\bvery bad\b/i, from: 'very bad', to: 'detrimental / severe / adverse / deleterious' },
+      { re: /\bbig problem\b/i, from: 'big problem', to: 'pressing issue / formidable challenge' },
+      { re: /\bkids\b/i, from: 'kids', to: 'children / adolescents / young learners' },
+      { re: /\bstuff\b|\bthings\b/i, from: 'stuff / things', to: 'factors / aspects / elements / measures' },
+      { re: /\bget better\b/i, from: 'get better', to: 'improve markedly / make steady progress' }
+    ];
+    upgradeRules.forEach((u) => {
+      if (u.re.test(raw)) upgrades.push(`Từ phổ thông <strong>"${u.from}"</strong> → cân nhắc nâng cấp: <strong>${u.to}</strong>.`);
+    });
+
+    const hedgingMatches = ['may', 'might', 'tend to', 'tends to', 'appears to', 'likely to', 'arguably', 'potentially', 'often'].filter((h) => new RegExp(`\\b${h}\\b`, 'i').test(lower));
+    if (hedgingMatches.length) {
+      strengths.push(`Có dùng <strong>Hedging học thuật</strong> (${hedgingMatches.slice(0, 4).join(', ')}).`);
+    } else if (words >= 40) {
+      upgrades.push('Nên thêm <strong>Hedging</strong> (may, tends to, appears to, is likely to) để lập luận khách quan hơn chuẩn Band 8.0.');
+    }
+
+    const c1Words = ['moreover', 'furthermore', 'consequently', 'nevertheless', 'nonetheless', 'whereas', 'albeit', 'imperative', 'mitigate', 'exacerbate', 'sustainable', 'ubiquitous', 'pragmatic', 'undermine', 'foster', 'complement', 'reconcile', 'empirical', 'coherent', 'consistent', 'significantly', 'not only', 'admittedly', 'despite', 'subsequently', 'culminates', 'those of', 'that of', 'do so'];
+    const foundC1 = c1Words.filter((w) => {
+      if (w === 'despite' && /\bdespite of\b/i.test(raw)) return false;
+      if (w === 'albeit' && /\balbeit\s+(he|she|it|they|we|the\s+\w+\s+(is|are|was|were))\b/i.test(raw)) return false;
+      return new RegExp(`\\b${w}\\b`, 'i').test(lower);
+    });
+    if (foundC1.length) {
+      strengths.push(`Điểm cộng <strong>Từ vựng / Cấu trúc C1–C2</strong> (${foundC1.length}): ${foundC1.slice(0, 10).join(', ')}.`);
+    }
+
+    let readiness = 'Khởi động (Band 3.5–5.0)';
+    if (words >= minWords && issues.length === 0 && foundC1.length >= 4) readiness = 'Tiệm cận Band 7.5–8.0+';
+    else if (words >= minWords && issues.length <= 1 && foundC1.length >= 2) readiness = 'Khá tốt (Band 6.0–7.0)';
+    else if (words >= Math.floor(minWords * 0.6)) readiness = 'Đang xây dựng (Band 5.0–6.0)';
+
+    return { words, sentences, lexicalDiversity, readiness, issues, upgrades, strengths };
+  }
+
+  function render(container, params) {
+    stopExtras();
+    const store = window.LexiApp.store;
+    const data = window.LexiApp.SKILLS_DATA;
+
+    let activeTab = (params && params.tab) || 'listening';
+
+    // Listening 3 tiers: 'word' | 'sentence' | 'passage'
+    let listenTier = 'word';
+    let listenWordMode = 'spell'; // 'spell' | 'mcq'
+    let lwStage = 'all';
+    const wordDrills = data.listening.spellingWords || data.listening.wordDrills;
+    let lwFilter = wordDrills.some(w=>'band:'+w.band===params?.listeningFilter || String(w.stageId)===params?.listeningFilter) ? params.listeningFilter : 'all';
+    let lwIdx = null;
+    let lwDraft = '';
+    let lwCheck = null;
+
+    let dictStage = 'all';
+    let dictIdx = 0;
+    let dictResult = null;
+    let dictDraft = '';
+
+    let listenIdx = 0;
+    let listenSpeed = 0.92;
+    let showTranscript = false;
+    let playingLineIdx = -1;
+
+    // Speaking 3 tiers: 'word' | 'sentence' | 'full'
+    let speakTier = 'word';
+    let swStage = 'all';
+    let swIdx = 0;
+    let swHeard = '';
+
+    let ssStage = 'all';
+    let ssIdx = 0;
+    let ssHeard = '';
+    let ssMatch = null;
+
+    let speakIdx = 0;
+    let speakTranscript = '';
+    let speakPrepSecs = 60;
+    let speakTalkSecs = 120;
+    let speakRubric = { fc: 6.5, lr: 6.5, gra: 6.5, pr: 6.5 };
+
+    let readIdx = 0;
+    let readingTheoryOpen = false;
+    let writeIdx = 0;
+    let writingTheoryOpen = false;
+    let writeDraftMap = {};
+    let writeAnalysis = null;
+
+    function formatTimer(s) {
+      const m = Math.floor(Math.max(0, s) / 60);
+      const r = Math.max(0, s) % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function paintListening(panel) {
+      const dictList = data.listening.dictation || [];
+      const lessons = data.listening.comprehension || [];
+
+      const tierBar = `
+        <div class="tier-bar" role="tablist" aria-label="3 cấp độ luyện nghe">
+          <button type="button" class="btn btn-sm ${listenTier === 'word' ? 'btn-primary' : ''}" data-ltier="word">Cấp 1: Nghe Từ (${wordDrills.length})</button>
+          <button type="button" class="btn btn-sm ${listenTier === 'sentence' ? 'btn-primary' : ''}" data-ltier="sentence">Cấp 2: Nghe Câu (${dictList.length})</button>
+          <button type="button" class="btn btn-sm ${listenTier === 'passage' ? 'btn-primary' : ''}" data-ltier="passage">Cấp 3: Nghe cả Bài (${lessons.length})</button>
+        </div>
+      `;
+
+      if (listenTier === 'word') {
+        const spelling = listenWordMode === 'spell';
+        const selection = spelling ? lwFilter : lwStage;
+        const source = spelling ? wordDrills : data.listening.wordDrills;
+        const pool = selection === 'all' ? source : source.filter(x =>
+          selection.startsWith('band:') ? x.band === selection.slice(5) : String(x.stageId) === selection);
+        const cursorKey = 'lexipath-listening:' + selection;
+        if (spelling && lwIdx === null) {
+          let saved;
+          try { saved = localStorage.getItem(cursorKey); } catch {}
+          lwIdx = Math.max(0,pool.findIndex(w=>w.id===saved));
+        }
+        const item = spelling ? pool[lwIdx] : null;
+        const last = lwIdx === pool.length-1;
+        const doneMap = store.getState().skills?.wordListeningDone || {};
+        const bandOptions = Object.entries(wordDrills.reduce((out,w)=>{
+          out[w.band]=(out[w.band]||0)+1;
+          return out;
+        },{})).sort(([a],[b])=>Number(a)-Number(b));
+        if (listenWordMode === 'spell') {
+          panel.innerHTML = `
+            <div class="flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                ${tierBar}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" class="btn btn-sm btn-amber" data-lwmode="spell">Chép chính tả từ</button>
+                  <button type="button" class="btn btn-sm" data-lwmode="mcq">Trắc nghiệm cặp dễ nhầm</button>
+                  <select class="select" id="lw-stage" aria-label="Lọc từ nghe theo band hoặc giai đoạn" style="width:auto;max-width:100%">
+                    <option value="all">Tất cả (${wordDrills.length})</option>
+                    <optgroup label="Band mục tiêu">
+                      ${bandOptions.map(([band,n])=>`<option value="band:${band}" ${lwFilter==='band:'+band?'selected':''}>Band ${band} · ${n} từ</option>`).join('')}
+                    </optgroup>
+                    <optgroup label="Giai đoạn">
+                      ${window.LexiApp.paths.map((p,i)=>`<option value="${i+1}" ${lwFilter===String(i+1)?'selected':''}>GĐ ${i+1} · ${p.range}</option>`).join('')}
+                    </optgroup>
+                  </select>
+                </div>
+              </div>
+
+              <div class="card flex-col gap-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="badge badge-blue" aria-live="polite">Từ ${lwIdx + 1} / ${pool.length}</span>
+                    <span class="badge">Đúng ${pool.filter(w=>doneMap[w.id]?.ok).length} / ${pool.length}</span>
+                    <span class="badge badge-amber">GĐ ${item.stageId} · Band ${esc(item.band)}</span>
+                    ${doneMap[item.id] && doneMap[item.id].ok ? '<span class="badge badge-green">✓ Đã nghe đúng</span>' : ''}
+                  </div>
+                  <div class="flex gap-1">
+                    <button type="button" class="btn btn-sm" id="lw-prev">Từ trước</button>
+                    <button type="button" class="btn btn-sm" id="lw-next">${last ? "Về từ đầu" : "Từ tiếp theo"}</button>
+                  </div>
+                </div>
+
+                <div class="audio-bar">
+                  <button type="button" class="btn btn-primary btn-sm" id="lw-play-norm">🔊 Nghe chuẩn (0.95x)</button>
+                  <button type="button" class="btn btn-sm" id="lw-play-slow">🐢 Nghe chậm (0.7x)</button>
+                  <span class="text-xs text-muted">Gợi ý nghĩa: <strong>${esc(item.meaning)}</strong></span>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="lw-input">Gõ đúng chính tả từ tiếng Anh bạn vừa nghe:</label>
+                  <input id="lw-input" required autocomplete="off" autocapitalize="none" spellcheck="false" class="input" placeholder="Nhập một từ rồi nhấn Enter" value="${esc(lwDraft)}" />
+                </div>
+
+                <div class="flex justify-between flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-ghost" id="lw-reveal" ${lwCheck?"disabled":""}>Xem đáp án &amp; IPA</button>
+                  <button type="button" class="btn btn-primary" id="lw-check" ${lwCheck?"disabled":""}>Kiểm tra từ</button>
+                </div>
+
+                ${lwCheck ? `
+                  <div id="lw-result" role="status" class="feedback-panel ${lwCheck.revealed ? "" : lwCheck.ok ? 'correct' : 'wrong'}">
+                    <div class="feedback-title ${lwCheck.revealed ? '' : lwCheck.ok ? 'text-success' : 'text-error'}">
+                      ${lwCheck.revealed ? 'Đáp án tham khảo' : lwCheck.ok ? '✓ Chính xác!' : `✕ Chưa khớp (Bạn gõ: "${esc(lwDraft || 'trống')}")`}
+                    </div>
+                    <div class="feedback-block correct-box">
+                      <span class="vocab-word" style="font-size:1.3rem;">${esc(item.word)}</span>
+                      <span class="vocab-ipa"> ${esc(item.ipa)}</span> — <strong>${esc(item.meaning)}</strong>
+                    </div>
+                    ${item.pairNote ? `<div class="feedback-block tip-box text-sm"><strong>Phân biệt âm</strong> · ${esc(item.pairNote)}</div>` : ''}
+                    ${item.example ? `<div class="feedback-block text-sm"><strong lang="en">${esc(item.example)}</strong><br>${esc(item.exampleVi||'')}</div>` : ''}
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                      <span class="text-sm">${last?'Đã đến cuối bộ từ.':'Nhấn Enter để sang từ kế tiếp.'}</span>
+                      <div class="flex flex-wrap gap-2">
+                        ${!lwCheck.ok?'<button type="button" class="btn" id="lw-retry">Thử lại</button>':''}
+                        <button type="button" class="btn btn-primary" id="lw-advance">${last?'Về từ đầu':'Từ tiếp theo'}</button>
+                      </div>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+
+          panel.querySelector('#lw-play-norm').addEventListener('click', () => window.LexiApp.speech.speak(item.word, null, 0.95));
+          panel.querySelector('#lw-play-slow').addEventListener('click', () => window.LexiApp.speech.speak(item.word, null, 0.7));
+          const input = panel.querySelector('#lw-input');
+          const check = panel.querySelector('#lw-check');
+          const reveal = panel.querySelector('#lw-reveal');
+          const advance = panel.querySelector('#lw-advance');
+          function move(delta) {
+            window.LexiApp.speech.stop();
+            lwIdx = (lwIdx + delta + pool.length) % pool.length;
+            lwDraft = ''; lwCheck = null;
+            try { localStorage.setItem(cursorKey, pool[lwIdx].id); } catch {}
+            paintListening(panel);
+            panel.querySelector('#lw-input').focus();
+          }
+          function showResult(result) {
+            lwCheck = result;
+            paintListening(panel);
+            panel.querySelector('#lw-advance').focus();
+          }
+          function submit() {
+            lwDraft = input.value.trim();
+            if (!lwDraft) { input.value=''; input.focus(); input.reportValidity(); return; }
+            const ok = lwDraft.toLowerCase() === item.word.toLowerCase();
+            store.recordWordListening(item.id, ok);
+            showResult({ok});
+          }
+          input.addEventListener('input', () => {
+            lwDraft = input.value;
+            if(lwCheck) {
+              lwCheck = null;
+              panel.querySelector('#lw-result').remove();
+              check.disabled = reveal.disabled = false;
+            }
+          });
+          input.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
+            e.preventDefault();
+            if (lwCheck) move(1); else submit();
+          });
+          check.addEventListener('click', submit);
+          reveal.addEventListener('click', () => showResult({ok:false, revealed:true}));
+          panel.querySelector('#lw-prev').addEventListener('click', () => move(-1));
+          panel.querySelector('#lw-next').addEventListener('click', () => move(1));
+          if (advance) {
+            advance.addEventListener('click', () => move(1));
+            const retry=panel.querySelector('#lw-retry');
+            if (retry) retry.addEventListener('click', () => move(0));
+          }
+        } else {
+          // MCQ minimal-pairs drill
+          const mcqs = buildWordListenQuestions(pool.slice(0, 10));
+          panel.innerHTML = `
+            <div class="flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                ${tierBar}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" class="btn btn-sm" data-lwmode="spell">Chép chính tả từ</button>
+                  <button type="button" class="btn btn-sm btn-amber" data-lwmode="mcq">Trắc nghiệm cặp dễ nhầm</button>
+                  <select class="select" id="lw-stage" style="width:auto; min-width:140px;">
+                    <option value="all" ${lwStage === 'all' ? 'selected' : ''}>Mọi giai đoạn</option>
+                    ${[1, 2, 3, 4, 5].map((s) => `<option value="${s}" ${lwStage === String(s) ? 'selected' : ''}>GĐ ${s}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="audio-bar">
+                <span class="text-sm font-semibold">Nghe từ hiện tại trước khi chọn đáp án:</span>
+                ${mcqs.map((q, i) => `<button type="button" class="btn btn-sm btn-ghost" data-wlq-play="${esc(q.audioWord)}">🔊 Từ ${i + 1}</button>`).join('')}
+              </div>
+              <div id="wl-quiz-mount"></div>
+            </div>
+          `;
+          panel.querySelectorAll('[data-wlq-play]').forEach((b) => b.addEventListener('click', () => window.LexiApp.speech.speak(b.getAttribute('data-wlq-play'), null, 0.9)));
+          window.LexiApp.components.quizEngine.mount(panel.querySelector('#wl-quiz-mount'), {
+            title: 'Trắc nghiệm Nghe Từ & Cặp âm dễ nhầm',
+            subtitle: 'Bấm nút 🔊 Từ 1..N ở thanh trên để nghe âm rồi chọn đúng từ (sai tự động lưu vào Sổ tay lỗi sai).',
+            questions: mcqs,
+            sourceLabel: 'Nghe Từ (Minimal Pairs)',
+            stageId: lwStage === 'all' ? 1 : Number(lwStage),
+            passScore: 75
+          });
+        }
+
+        panel.querySelectorAll('[data-lwmode]').forEach((b) => b.addEventListener('click', () => {
+          stopExtras(); listenWordMode = b.getAttribute('data-lwmode'); lwDraft=''; lwCheck = null; paintListening(panel);
+        }));
+        const stageSel = panel.querySelector('#lw-stage');
+        if (stageSel) stageSel.addEventListener('change', (e) => {
+          stopExtras(); if (spelling) { lwFilter = e.target.value; lwIdx = null; } else lwStage=e.target.value; lwDraft = ''; lwCheck = null; paintListening(panel);
+        });
+      } else if (listenTier === 'sentence') {
+        const pool = dictStage === 'all' ? dictList : dictList.filter((d) => String(d.stageId) === dictStage);
+        if (dictIdx >= pool.length) dictIdx = 0;
+        const item = pool[dictIdx];
+        const doneMap = (store.getState().skills && store.getState().skills.dictationCompleted) || {};
+
+        panel.innerHTML = `
+          <div class="flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${tierBar}
+              <select class="select" id="dict-stage-sel" style="width:auto; min-width:150px;">
+                <option value="all" ${dictStage === 'all' ? 'selected' : ''}>Tất cả giai đoạn</option>
+                ${[1, 2, 3, 4, 5].map((s) => `<option value="${s}" ${dictStage === String(s) ? 'selected' : ''}>Giai đoạn ${s}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="card flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge badge-blue">Câu ${dictIdx + 1} / ${pool.length}</span>
+                  <span class="badge badge-amber">GĐ ${item.stageId} · Band ${esc(item.band)}</span>
+                  ${doneMap[item.id] ? `<span class="badge badge-green">Cao nhất: ${doneMap[item.id].accuracy}%</span>` : ''}
+                </div>
+                <div class="flex gap-1">
+                  <button type="button" class="btn btn-sm" id="dict-prev">←</button>
+                  <button type="button" class="btn btn-sm" id="dict-next">→</button>
+                </div>
+              </div>
+
+              <div class="audio-bar">
+                <button type="button" class="btn btn-primary btn-sm" id="dict-play-norm">▶ Nghe chuẩn (1.0x)</button>
+                <button type="button" class="btn btn-sm" id="dict-play-slow">🐢 Nghe chậm (0.72x)</button>
+                <span class="text-xs text-muted">Trọng tâm: <code class="mono">${esc(item.ipaFocus)}</code></span>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="dict-input">Gõ lại chính xác cả câu tiếng Anh bạn vừa nghe:</label>
+                <textarea id="dict-input" class="textarea" placeholder="Nghe kỹ âm nối, âm cuối -s/-ed và trợ động từ yếu (have/had/does)...">${esc(dictDraft)}</textarea>
+              </div>
+
+              <div class="flex justify-between flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-ghost" id="dict-reveal">Chỉ xem đáp án</button>
+                <button type="button" class="btn btn-primary" id="dict-check">Chấm chính tả →</button>
+              </div>
+
+              ${dictResult ? `
+                <div class="feedback-panel ${dictResult.accuracy >= 85 ? 'correct' : 'wrong'}">
+                  <div class="feedback-title ${dictResult.accuracy >= 85 ? 'text-success' : 'text-error'}">
+                    <span>Độ chính xác: ${dictResult.accuracy}% (${dictResult.matches}/${dictResult.total} từ đúng)</span>
+                  </div>
+                  <div class="feedback-block">
+                    <div class="text-xs text-muted mb-1">So sánh từng từ (Xanh = khớp · Đỏ = thiếu/sai):</div>
+                    <div class="flex flex-wrap gap-1">
+                      ${dictResult.targetResult.map((t) => `<span class="diff-token ${t.ok ? 'diff-ok' : 'diff-miss'}">${esc(t.word)}</span>`).join('')}
+                      ${dictResult.extra.map((e) => `<span class="diff-token diff-extra" title="Từ dư/sai">${esc(e)}</span>`).join('')}
+                    </div>
+                  </div>
+                  <div class="feedback-block correct-box">
+                    <div class="font-bold">${esc(item.en)}</div>
+                    <div class="text-sm text-muted mt-1">${esc(item.vi)}</div>
+                  </div>
+                  <div class="feedback-block tip-box text-sm">
+                    <strong>Mẹo nghe bắt âm:</strong> ${esc(item.listeningTip)}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+
+        panel.querySelector('#dict-stage-sel').addEventListener('change', (e) => {
+          dictStage = e.target.value; dictIdx = 0; dictDraft = ''; dictResult = null; paintListening(panel);
+        });
+        panel.querySelector('#dict-prev').addEventListener('click', () => {
+          dictIdx = (dictIdx - 1 + pool.length) % pool.length; dictDraft = ''; dictResult = null; paintListening(panel);
+        });
+        panel.querySelector('#dict-next').addEventListener('click', () => {
+          dictIdx = (dictIdx + 1) % pool.length; dictDraft = ''; dictResult = null; paintListening(panel);
+        });
+        panel.querySelector('#dict-play-norm').addEventListener('click', () => window.LexiApp.speech.speak(item.en, null, 0.96));
+        panel.querySelector('#dict-play-slow').addEventListener('click', () => window.LexiApp.speech.speak(item.en, null, 0.72));
+        panel.querySelector('#dict-input').addEventListener('input', (e) => { dictDraft = e.target.value; });
+        panel.querySelector('#dict-check').addEventListener('click', () => {
+          dictDraft = panel.querySelector('#dict-input').value;
+          dictResult = analyzeDictation(item.en, dictDraft);
+          store.recordDictationResult(item.id, dictResult.accuracy);
+          paintListening(panel);
+        });
+        panel.querySelector('#dict-reveal').addEventListener('click', () => {
+          dictResult = analyzeDictation(item.en, item.en);
+          dictResult.matches = dictResult.total;
+          paintListening(panel);
+        });
+      } else {
+        const lesson = lessons[listenIdx] || lessons[0];
+        const doneMap = (store.getState().skills && store.getState().skills.listeningCompleted) || {};
+
+        panel.innerHTML = `
+          <div class="flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${tierBar}
+              <div class="flex items-center gap-1 flex-wrap">
+                ${lessons.map((l, i) => {
+                  const done = doneMap[l.id];
+                  return `<button type="button" class="btn btn-sm ${i === listenIdx ? 'btn-amber' : ''}" data-lidx="${i}">Bài ${i + 1} (${esc(l.band)})${done ? ' ✓' : ''}</button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="card card-accent flex-col gap-3">
+              <div class="flex items-start justify-between flex-wrap gap-2">
+                <div>
+                  <span class="badge badge-blue">${esc(lesson.section)} · GĐ ${lesson.stageId} · Band ${esc(lesson.band)}</span>
+                  <h3 class="card-title mt-2">${esc(lesson.title)}</h3>
+                  <p class="text-sm text-muted mt-1">${esc(lesson.description)}</p>
+                </div>
+                ${doneMap[lesson.id] ? `<span class="badge badge-green">Cao nhất: ${doneMap[lesson.id].bestScore}%</span>` : ''}
+              </div>
+
+              <div class="audio-bar">
+                <button type="button" class="btn btn-primary btn-sm" id="lst-play-btn">▶ Phát bài nghe</button>
+                <button type="button" class="btn btn-sm" id="lst-stop-btn">⏹ Dừng</button>
+                <div class="flex items-center gap-1">
+                  <span class="text-xs text-muted">Tốc độ:</span>
+                  ${[0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((sp) => `
+                    <button type="button" class="btn btn-sm ${listenSpeed === sp ? 'btn-amber' : 'btn-ghost'}" data-speed="${sp}">${sp}x</button>
+                  `).join('')}
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost" id="lst-open-sim">🎓 Thi IELTS Listening 40q</button>
+                <button type="button" class="btn btn-sm" id="lst-transcript-toggle" style="margin-left:auto;">
+                  ${showTranscript ? 'Ẩn lời thoại (Transcript)' : 'Hiện lời thoại &amp; bẫy'}
+                </button>
+              </div>
+
+              ${showTranscript ? `
+                <div class="flex-col gap-2 mt-1">
+                  ${lesson.scriptLines.map((line, idx) => `
+                    <div class="transcript-line ${idx === playingLineIdx ? 'active' : ''}">
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <span class="badge">${esc(line.speaker)}</span>
+                          <span class="font-semibold text-sm"> ${esc(line.en)}</span>
+                          <div class="text-xs text-muted mt-1">${esc(line.vi)}</div>
+                          ${line.isTrapNote ? `<div class="text-xs text-amber mt-1"><strong>⚠ ${esc(line.isTrapNote)}</strong></div>` : ''}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-speak-line="${idx}" aria-label="Nghe câu này">🔊</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<p class="text-xs text-tertiary">Mẹo: Nghe 1–2 lần và chọn đáp án trước khi mở lời thoại để luyện tai thực chiến.</p>`}
+            </div>
+
+            <div id="listening-quiz-mount"></div>
+          </div>
+        `;
+
+        panel.querySelectorAll('[data-lidx]').forEach((b) => b.addEventListener('click', () => {
+          stopExtras(); listenIdx = Number(b.getAttribute('data-lidx')); showTranscript = false; playingLineIdx = -1; paintListening(panel);
+        }));
+        panel.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => {
+          listenSpeed = Number(b.getAttribute('data-speed')); paintListening(panel);
+        }));
+        panel.querySelector('#lst-transcript-toggle').addEventListener('click', () => {
+          showTranscript = !showTranscript; paintListening(panel);
+        });
+        const lstSimBtn = panel.querySelector('#lst-open-sim');
+        if (lstSimBtn) lstSimBtn.addEventListener('click', () => window.LexiApp.navigate('tests', { tab: 'ielts' }));
+        panel.querySelector('#lst-stop-btn').addEventListener('click', () => {
+          window.LexiApp.speech.stop(); playingLineIdx = -1;
+          panel.querySelectorAll('.transcript-line').forEach((el) => el.classList.remove('active'));
+        });
+        panel.querySelector('#lst-play-btn').addEventListener('click', () => {
+          window.LexiApp.speech.speakSequence(lesson.scriptLines.map((l) => l.en), {
+            rate: listenSpeed,
+            onLineStart: (idx) => {
+              playingLineIdx = idx;
+              panel.querySelectorAll('.transcript-line').forEach((el, i) => el.classList.toggle('active', i === idx));
+            },
+            onComplete: () => {
+              playingLineIdx = -1;
+              panel.querySelectorAll('.transcript-line').forEach((el) => el.classList.remove('active'));
+            }
+          });
+        });
+        panel.querySelectorAll('[data-speak-line]').forEach((b) => b.addEventListener('click', () => {
+          const line = lesson.scriptLines[Number(b.getAttribute('data-speak-line'))];
+          if (line) window.LexiApp.speech.speak(line.en, null, listenSpeed);
+        }));
+
+        window.LexiApp.components.quizEngine.mount(panel.querySelector('#listening-quiz-mount'), {
+          title: `Câu hỏi Nghe hiểu — Bài ${listenIdx + 1} (Band ${lesson.band})`,
+          subtitle: 'Câu sai tự động lưu vào Sổ tay lỗi sai (nhóm Nghe).',
+          questions: lesson.questions,
+          sourceLabel: `Nghe · GĐ ${lesson.stageId}`,
+          stageId: lesson.stageId,
+          passScore: 75,
+          onComplete: (summary) => store.recordListeningResult(lesson.id, summary.percentage)
+        });
+      }
+
+      panel.querySelectorAll('[data-ltier]').forEach((b) => b.addEventListener('click', () => {
+        stopExtras(); listenTier = b.getAttribute('data-ltier'); paintListening(panel);
+      }));
+    }
+
+    function paintSpeaking(panel) {
+      const wordDrills = data.speakingWordDrills || [];
+      const sentDrills = data.speakingSentenceDrills || [];
+      const modules = data.speaking || [];
+      const recSupported = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+      const tierBar = `
+        <div class="tier-bar" role="tablist" aria-label="3 cấp độ luyện nói">
+          <button type="button" class="btn btn-sm ${speakTier === 'word' ? 'btn-primary' : ''}" data-stier="word">Cấp 1: Nói Từ &amp; IPA (${wordDrills.length})</button>
+          <button type="button" class="btn btn-sm ${speakTier === 'sentence' ? 'btn-primary' : ''}" data-stier="sentence">Cấp 2: Shadowing Câu (${sentDrills.length})</button>
+          <button type="button" class="btn btn-sm ${speakTier === 'full' ? 'btn-primary' : ''}" data-stier="full">Cấp 3: Nói cả Bài (${modules.length})</button>
+        </div>
+      `;
+
+      if (speakTier === 'word') {
+        const pool = swStage === 'all' ? wordDrills : wordDrills.filter((x) => String(x.stageId) === swStage);
+        if (swIdx >= pool.length) swIdx = 0;
+        const item = pool[swIdx];
+        const doneMap = (store.getState().skills && store.getState().skills.speakingWordDone) || {};
+        const matched = swHeard && swHeard.toLowerCase().includes(item.word.toLowerCase());
+
+        panel.innerHTML = `
+          <div class="flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${tierBar}
+              <select class="select" id="sw-stage" style="width:auto; min-width:140px;">
+                <option value="all" ${swStage === 'all' ? 'selected' : ''}>Mọi giai đoạn</option>
+                ${[1, 2, 3, 4, 5].map((s) => `<option value="${s}" ${swStage === String(s) ? 'selected' : ''}>GĐ ${s}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="card card-accent flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge badge-blue">Từ ${swIdx + 1} / ${pool.length}</span>
+                  <span class="badge badge-amber">GĐ ${item.stageId} · Band ${esc(item.band)}</span>
+                  ${doneMap[item.id] ? '<span class="badge badge-green">✓ Đã luyện phát âm</span>' : ''}
+                </div>
+                <div class="flex gap-1">
+                  <button type="button" class="btn btn-sm" id="sw-prev">←</button>
+                  <button type="button" class="btn btn-sm" id="sw-next">→</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="flashcard-word" style="text-align:left;">${esc(item.word)}</div>
+                <div class="vocab-ipa" style="font-size:1rem;">${esc(item.ipa)} · ${esc(item.meaning)}</div>
+                <div class="text-sm mt-2"><strong>Trọng âm &amp; khẩu hình:</strong> ${esc(item.stressGuide)}</div>
+                <div class="text-sm text-error mt-1"><strong>⚠ Lỗi người Việt hay mắc:</strong> ${esc(item.commonVnError)}</div>
+              </div>
+
+              <div class="example-row flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold">${esc(item.sampleSentence)}</span>
+                <button type="button" class="btn btn-sm btn-ghost" id="sw-play-sent">🔊 Nghe câu</button>
+              </div>
+
+              <div class="audio-bar">
+                <button type="button" class="btn btn-primary btn-sm" id="sw-play-norm">🔊 Nghe mẫu (0.95x)</button>
+                <button type="button" class="btn btn-sm" id="sw-play-slow">🐢 Chậm (0.7x)</button>
+                <button type="button" class="btn btn-sm ${recSupported ? 'btn-amber' : ''}" id="sw-mic-btn" ${recSupported ? '' : 'disabled'}>🎙 Đọc vào Mic kiểm tra</button>
+                <button type="button" class="btn btn-sm" id="sw-mark-done" style="margin-left:auto;">✓ Đánh dấu đã đọc chuẩn</button>
+              </div>
+
+              ${swHeard ? `
+                <div class="feedback-panel ${matched ? 'correct' : 'wrong'}">
+                  <div class="feedback-title ${matched ? 'text-success' : 'text-error'}">
+                    ${matched ? '✓ Máy nhận diện khớp chuẩn từ mục tiêu!' : 'Thử đọc rõ trọng âm và âm cuối lại nhé'}
+                  </div>
+                  <div class="text-sm">Máy nghe được: <strong>"${esc(swHeard)}"</strong></div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+
+        panel.querySelector('#sw-stage').addEventListener('change', (e) => { swStage = e.target.value; swIdx = 0; swHeard = ''; paintSpeaking(panel); });
+        panel.querySelector('#sw-prev').addEventListener('click', () => { swIdx = (swIdx - 1 + pool.length) % pool.length; swHeard = ''; paintSpeaking(panel); });
+        panel.querySelector('#sw-next').addEventListener('click', () => { swIdx = (swIdx + 1) % pool.length; swHeard = ''; paintSpeaking(panel); });
+        panel.querySelector('#sw-play-norm').addEventListener('click', () => window.LexiApp.speech.speak(item.word, null, 0.95));
+        panel.querySelector('#sw-play-slow').addEventListener('click', () => window.LexiApp.speech.speak(item.word, null, 0.7));
+        panel.querySelector('#sw-play-sent').addEventListener('click', () => window.LexiApp.speech.speak(item.sampleSentence, null, 0.9));
+        panel.querySelector('#sw-mark-done').addEventListener('click', () => {
+          store.recordSpeakingWord(item.id);
+          window.LexiApp.ui.toast(`Đã lưu hoàn thành phát âm "${item.word}"!`, 'success');
+          paintSpeaking(panel);
+        });
+        const micBtn = panel.querySelector('#sw-mic-btn');
+        if (micBtn && recSupported) {
+          micBtn.addEventListener('click', () => {
+            try {
+              const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+              const rec = new SR();
+              rec.lang = store.getProfile().accent || 'en-GB';
+              rec.interimResults = false;
+              rec.onresult = (ev) => {
+                swHeard = ev.results[0][0].transcript || '';
+                if (swHeard.toLowerCase().includes(item.word.toLowerCase())) store.recordSpeakingWord(item.id);
+                paintSpeaking(panel);
+              };
+              rec.onerror = () => window.LexiApp.ui.toast('Không truy cập được micro.', 'error');
+              activeRecognition = rec;
+              rec.start();
+              micBtn.textContent = 'Đang nghe...';
+            } catch (e) { window.LexiApp.ui.toast('Không thể mở micro.', 'error'); }
+          });
+        }
+      } else if (speakTier === 'sentence') {
+        const pool = ssStage === 'all' ? sentDrills : sentDrills.filter((x) => String(x.stageId) === ssStage);
+        if (ssIdx >= pool.length) ssIdx = 0;
+        const item = pool[ssIdx];
+        const doneMap = (store.getState().skills && store.getState().skills.speakingSentenceDone) || {};
+
+        panel.innerHTML = `
+          <div class="flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${tierBar}
+              <select class="select" id="ss-stage" style="width:auto; min-width:140px;">
+                <option value="all" ${ssStage === 'all' ? 'selected' : ''}>Mọi giai đoạn</option>
+                ${[1, 2, 3, 4, 5].map((s) => `<option value="${s}" ${ssStage === String(s) ? 'selected' : ''}>GĐ ${s}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="card card-accent flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge badge-blue">Câu ${ssIdx + 1} / ${pool.length}</span>
+                  <span class="badge badge-amber">GĐ ${item.stageId} · Band ${esc(item.band)}</span>
+                  ${doneMap[item.id] ? `<span class="badge badge-green">Cao nhất: ${doneMap[item.id].accuracy}%</span>` : ''}
+                </div>
+                <div class="flex gap-1">
+                  <button type="button" class="btn btn-sm" id="ss-prev">←</button>
+                  <button type="button" class="btn btn-sm" id="ss-next">→</button>
+                </div>
+              </div>
+
+              <div class="quiz-prompt" style="font-size:1.18rem;">${esc(item.en)}</div>
+              <div class="formula-box">Nhịp ngắt hơi (Chunking): ${esc(item.chunking)}</div>
+              <div class="text-sm text-muted"><strong>Nghĩa:</strong> ${esc(item.vi)}</div>
+              <div class="feedback-block tip-box text-sm"><strong>Mẹo ngữ điệu &amp; nối âm:</strong> ${esc(item.intonationTip)}</div>
+
+              <div class="audio-bar">
+                <button type="button" class="btn btn-primary btn-sm" id="ss-play-norm">▶ Nghe chuẩn (0.95x)</button>
+                <button type="button" class="btn btn-sm" id="ss-play-slow">🐢 Chậm (0.72x)</button>
+                <button type="button" class="btn btn-sm ${recSupported ? 'btn-amber' : ''}" id="ss-mic-btn" ${recSupported ? '' : 'disabled'}>🎙 Đọc cả câu vào Mic</button>
+                <button type="button" class="btn btn-sm" id="ss-mark-done" style="margin-left:auto;">✓ Đã Shadowing xong</button>
+              </div>
+
+              ${ssMatch ? `
+                <div class="feedback-panel ${ssMatch.accuracy >= 80 ? 'correct' : 'wrong'}">
+                  <div class="feedback-title ${ssMatch.accuracy >= 80 ? 'text-success' : 'text-error'}">
+                    Độ khớp khi nói: ${ssMatch.accuracy}% (${ssMatch.matches}/${ssMatch.total} từ)
+                  </div>
+                  <div class="text-xs text-muted">Máy nghe được: "${esc(ssHeard)}"</div>
+                  <div class="flex flex-wrap gap-1 mt-1">
+                    ${ssMatch.targetResult.map((t) => `<span class="diff-token ${t.ok ? 'diff-ok' : 'diff-miss'}">${esc(t.word)}</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+
+        panel.querySelector('#ss-stage').addEventListener('change', (e) => { ssStage = e.target.value; ssIdx = 0; ssHeard = ''; ssMatch = null; paintSpeaking(panel); });
+        panel.querySelector('#ss-prev').addEventListener('click', () => { ssIdx = (ssIdx - 1 + pool.length) % pool.length; ssHeard = ''; ssMatch = null; paintSpeaking(panel); });
+        panel.querySelector('#ss-next').addEventListener('click', () => { ssIdx = (ssIdx + 1) % pool.length; ssHeard = ''; ssMatch = null; paintSpeaking(panel); });
+        panel.querySelector('#ss-play-norm').addEventListener('click', () => window.LexiApp.speech.speak(item.en, null, 0.95));
+        panel.querySelector('#ss-play-slow').addEventListener('click', () => window.LexiApp.speech.speak(item.en, null, 0.72));
+        panel.querySelector('#ss-mark-done').addEventListener('click', () => {
+          store.recordSpeakingSentence(item.id, 100);
+          window.LexiApp.ui.toast('Đã ghi nhận hoàn thành Shadowing câu này!', 'success');
+          paintSpeaking(panel);
+        });
+        const micBtn = panel.querySelector('#ss-mic-btn');
+        if (micBtn && recSupported) {
+          micBtn.addEventListener('click', () => {
+            try {
+              const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+              const rec = new SR();
+              rec.lang = store.getProfile().accent || 'en-GB';
+              rec.interimResults = false;
+              rec.onresult = (ev) => {
+                ssHeard = ev.results[0][0].transcript || '';
+                ssMatch = analyzeDictation(item.en, ssHeard);
+                store.recordSpeakingSentence(item.id, ssMatch.accuracy);
+                paintSpeaking(panel);
+              };
+              rec.onerror = () => window.LexiApp.ui.toast('Không truy cập được micro.', 'error');
+              activeRecognition = rec;
+              rec.start();
+              micBtn.textContent = 'Đang nghe...';
+            } catch (e) { window.LexiApp.ui.toast('Không thể mở micro.', 'error'); }
+          });
+        }
+      } else {
+        const mod = modules[speakIdx] || modules[0];
+        const logs = ((store.getState().skills && store.getState().skills.speakingLogs) || []).filter((l) => l.moduleId === mod.id);
+        const lowerTrans = speakTranscript.toLowerCase();
+        const matchedKw = mod.targetKeywords.filter((k) => lowerTrans.includes(k.toLowerCase()));
+        const avgBand = Math.round(((speakRubric.fc + speakRubric.lr + speakRubric.gra + speakRubric.pr) / 4) * 2) / 2;
+
+        panel.innerHTML = `
+          <div class="flex-col gap-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${tierBar}
+              <div class="flex items-center gap-1 flex-wrap">
+                ${modules.map((m, i) => `<button type="button" class="btn btn-sm ${i === speakIdx ? 'btn-amber' : ''}" data-sidx="${i}">Bộ ${i + 1} (${esc(m.band)})</button>`).join('')}
+              </div>
+            </div>
+
+            <section class="card card-accent flex-col gap-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="card-title">${esc(mod.title)}</h3>
+                <span class="badge badge-amber">${esc(mod.part)}</span>
+              </div>
+              <div class="quiz-prompt" style="font-size:1.15rem;">"${esc(mod.prompt)}"</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-ghost" id="spk-listen-prompt">🔊 Nghe câu hỏi</button>
+                <button type="button" class="btn btn-sm" id="spk-timer-prep">⏱ Chuẩn bị (<span id="prep-val">${formatTimer(speakPrepSecs)}</span>)</button>
+                <button type="button" class="btn btn-sm btn-amber" id="spk-timer-talk">🎙 Trả lời (<span id="talk-val">${formatTimer(speakTalkSecs)}</span>)</button>
+              </div>
+              <div class="grid-2 mt-1">
+                <div class="card card-muted" style="padding:0.85rem;">
+                  <div class="text-xs font-bold text-tertiary uppercase mb-1">Gợi ý triển khai ý</div>
+                  <ul style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+                    ${mod.cueBullets.map((b) => `<li>${esc(b)}</li>`).join('')}
+                  </ul>
+                </div>
+                <div class="card card-muted" style="padding:0.85rem;">
+                  <div class="text-xs font-bold text-tertiary uppercase mb-1">Khung cấu trúc chuẩn Band 8.0</div>
+                  <ul style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+                    ${mod.structureGuide.map((b) => `<li>${esc(b)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section class="card flex-col gap-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="card-title">Luyện nói &amp; Ghi nhận từ vựng Band 8.0</h3>
+                <button type="button" class="btn btn-sm btn-ghost" id="spk-local-eval-btn">Phân tích 4 tiêu chí</button>
+                <button type="button" class="btn btn-sm ${recSupported ? 'btn-primary' : ''}" id="spk-mic-btn" ${recSupported ? '' : 'disabled'}>
+                  ${activeRecognition ? '⏹ Dừng ghi âm' : '🎙 Nói trực tiếp (Mic)'}
+                </button>
+              </div>
+              ${!recSupported ? `<p class="text-xs text-amber">Trình duyệt hiện tại không hỗ trợ Web Speech Recognition (tốt nhất trên Chrome/Edge). Bạn vẫn gõ bản nháp và tự chấm 4 tiêu chí bình thường!</p>` : ''}
+              <textarea id="spk-transcript" class="textarea" style="min-height:96px;" placeholder="Nhấn Mic để nói trực tiếp hoặc gõ câu trả lời tiếng Anh của bạn...">${esc(speakTranscript)}</textarea>
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex flex-wrap gap-1">
+                  <span class="text-xs text-muted mr-1">Từ khóa Band 8.0 (${matchedKw.length}/${mod.targetKeywords.length}):</span>
+                  ${mod.targetKeywords.map((kw) => {
+                    const hit = lowerTrans.includes(kw.toLowerCase());
+                    return `<span class="badge ${hit ? 'badge-green' : ''}">${hit ? '✓ ' : ''}${esc(kw)}</span>`;
+                  }).join('')}
+                </div>
+                <span class="text-xs text-tertiary">Số từ: <strong>${countWords(speakTranscript)}</strong></span>
+              </div>
+            </section>
+
+            <section class="grid-2">
+              <div class="card card-muted flex-col gap-2">
+                <span class="badge badge-amber" style="width:fit-content;">Mẫu Band 6.0</span>
+                <p class="text-sm" style="line-height:1.65;">${esc(mod.sampleBand6)}</p>
+              </div>
+              <div class="card card-accent flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="badge badge-green">Mẫu Band 8.0+</span>
+                  <button type="button" class="btn btn-sm" id="spk-play-band8">🔊 Nghe mẫu 8.0</button>
+                </div>
+                <p class="text-sm" style="line-height:1.65;">${esc(mod.sampleBand8)}</p>
+                <div class="text-xs text-muted mt-1">
+                  <strong>Vì sao mẫu này đạt Band 8.0+:</strong>
+                  <ul style="margin:4px 0 0; padding-left:1.1rem;">
+                    ${mod.whyBand8Wins.map((w) => `<li>${esc(w)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section class="card flex-col gap-3">
+              <h3 class="card-title">Luyện Shadowing các câu đắt giá</h3>
+              ${mod.shadowSentences.map((s) => `
+                <div class="example-row flex items-center justify-between gap-3">
+                  <span class="text-sm font-semibold">${esc(s)}</span>
+                  <div class="flex gap-1 shrink-0">
+                    <button type="button" class="btn btn-sm btn-ghost" data-shadow-slow="${esc(s)}">0.75x</button>
+                    <button type="button" class="btn btn-sm" data-shadow-norm="${esc(s)}">🔊</button>
+                  </div>
+                </div>
+              `).join('')}
+            </section>
+
+            <section class="card flex-col gap-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="card-title">Tự đánh giá 4 tiêu chí IELTS Speaking</h3>
+                <span class="badge badge-green">Trung bình: Band ${avgBand.toFixed(1)}</span>
+              </div>
+              <div class="grid-4">
+                ${[
+                  ['fc', 'Fluency & Coherence'],
+                  ['lr', 'Lexical Resource'],
+                  ['gra', 'Grammar Accuracy'],
+                  ['pr', 'Pronunciation']
+                ].map(([key, label]) => `
+                  <div class="form-field">
+                    <label class="form-label text-xs" for="rub-${key}">${label}</label>
+                    <select id="rub-${key}" class="select" data-rub="${key}">
+                      ${[4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5].map((b) => `<option value="${b}" ${speakRubric[key] === b ? 'selected' : ''}>Band ${b.toFixed(1)}</option>`).join('')}
+                    </select>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="text-xs text-muted">Đã lưu <strong>${logs.length}</strong> lượt luyện cho đề này.</span>
+                <button type="button" class="btn btn-primary" id="spk-save-log">Lưu kết quả luyện nói</button>
+              </div>
+            </section>
+          </div>
+        `;
+
+        panel.querySelectorAll('[data-sidx]').forEach((b) => b.addEventListener('click', () => {
+          stopExtras(); speakIdx = Number(b.getAttribute('data-sidx')); speakTranscript = ''; speakPrepSecs = 60; speakTalkSecs = 120; paintSpeaking(panel);
+        }));
+        panel.querySelector('#spk-listen-prompt').addEventListener('click', () => window.LexiApp.speech.speak(mod.prompt));
+        panel.querySelector('#spk-play-band8').addEventListener('click', () => window.LexiApp.speech.speak(mod.sampleBand8, null, 0.92));
+        panel.querySelectorAll('[data-shadow-slow]').forEach((b) => b.addEventListener('click', () => window.LexiApp.speech.speak(b.getAttribute('data-shadow-slow'), null, 0.75)));
+        panel.querySelectorAll('[data-shadow-norm]').forEach((b) => b.addEventListener('click', () => window.LexiApp.speech.speak(b.getAttribute('data-shadow-norm'), null, 0.95)));
+        panel.querySelector('#spk-timer-prep').addEventListener('click', () => {
+          if (activeTimer) clearInterval(activeTimer); speakPrepSecs = 60;
+          activeTimer = setInterval(() => {
+            speakPrepSecs -= 1; const el = panel.querySelector('#prep-val'); if (el) el.textContent = formatTimer(speakPrepSecs);
+            if (speakPrepSecs <= 0) { clearInterval(activeTimer); activeTimer = null; window.LexiApp.ui.toast('Hết 1 phút chuẩn bị!'); }
+          }, 1000);
+        });
+        panel.querySelector('#spk-timer-talk').addEventListener('click', () => {
+          if (activeTimer) clearInterval(activeTimer); speakTalkSecs = 120;
+          activeTimer = setInterval(() => {
+            speakTalkSecs -= 1; const el = panel.querySelector('#talk-val'); if (el) el.textContent = formatTimer(speakTalkSecs);
+            if (speakTalkSecs <= 0) { clearInterval(activeTimer); activeTimer = null; window.LexiApp.ui.toast('Hoàn thành 2 phút nói!'); }
+          }, 1000);
+        });
+        panel.querySelector('#spk-transcript').addEventListener('input', (e) => { speakTranscript = e.target.value; });
+        const spkAiBtn = panel.querySelector('#spk-local-eval-btn');
+        if (spkAiBtn) spkAiBtn.addEventListener('click', async () => {
+          if (!speakTranscript.trim()) { window.LexiApp.ui.toast('Hãy ghi âm hoặc gõ câu trả lời tiếng Anh trước khi phân tích.', 'error'); return; }
+          window.LexiApp.ui.toast('Đang phân tích Speaking 4 tiêu chí...');
+          const ev = await window.LexiApp.feedback.evaluateSpeaking(speakTranscript, { prompt: mod.prompt, sampleAnswer: mod.sampleBand8 });
+          window.LexiApp.ui.openModal(`Phân tích Speaking 4 Tiêu chí (${ev.source})`, `<div class="text-sm" style="white-space:pre-wrap; line-height:1.65;">${esc(window.LexiApp.feedback.formatEvalText(ev))}</div>`);
+        });
+        const micBtn = panel.querySelector('#spk-mic-btn');
+        if (micBtn && recSupported) {
+          micBtn.addEventListener('click', () => {
+            if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; paintSpeaking(panel); return; }
+            try {
+              const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+              const rec = new SR();
+              rec.lang = store.getProfile().accent || 'en-GB';
+              rec.continuous = true; rec.interimResults = true;
+              const baseText = speakTranscript ? speakTranscript + ' ' : '';
+              rec.onresult = (ev) => {
+                let full = ''; for (let i = 0; i < ev.results.length; i++) full += ev.results[i][0].transcript;
+                speakTranscript = (baseText + full).trim();
+                const ta = panel.querySelector('#spk-transcript'); if (ta) ta.value = speakTranscript;
+              };
+              rec.onerror = () => { activeRecognition = null; window.LexiApp.ui.toast('Không truy cập được micro.', 'error'); paintSpeaking(panel); };
+              rec.onend = () => { activeRecognition = null; paintSpeaking(panel); };
+              activeRecognition = rec; rec.start(); micBtn.textContent = '⏹ Dừng ghi âm';
+            } catch (err) { window.LexiApp.ui.toast('Không thể khởi động micro.', 'error'); }
+          });
+        }
+        panel.querySelectorAll('[data-rub]').forEach((sel) => sel.addEventListener('change', (e) => {
+          speakRubric[sel.getAttribute('data-rub')] = Number(e.target.value); paintSpeaking(panel);
+        }));
+        panel.querySelector('#spk-save-log').addEventListener('click', () => {
+          store.recordSpeakingLog({ moduleId: mod.id, title: mod.title, stageId: mod.stageId, transcript: speakTranscript, rubric: { ...speakRubric }, avgBand });
+          window.LexiApp.ui.toast(`Đã lưu lượt luyện nói (Band ${avgBand.toFixed(1)})!`, 'success');
+          paintSpeaking(panel);
+        });
+      }
+
+      panel.querySelectorAll('[data-stier]').forEach((b) => b.addEventListener('click', () => {
+        stopExtras(); speakTier = b.getAttribute('data-stier'); paintSpeaking(panel);
+      }));
+    }
+
+    function paintReading(panel) {
+      const passages = data.reading;
+      const theory = data.readingTheory || [];
+      const p = passages[readIdx] || passages[0];
+      const doneMap = (store.getState().skills && store.getState().skills.readingCompleted) || {};
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          ${theory.length ? `
+            <details class="card card-muted" id="read-theory-details" ${readingTheoryOpen ? 'open' : ''}>
+              <summary class="font-bold text-sm" style="cursor:pointer;">📚 Lý thuyết &amp; Chiến lược IELTS Reading Band 8.0 (${theory.length} chuyên đề)</summary>
+              <div class="grid-2 mt-3">
+                ${theory.map((t) => `
+                  <div class="example-row text-sm">
+                    <div class="font-bold text-success mb-1">${esc(t.title)}</div>
+                    <div class="text-muted">${esc(t.summary)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          ` : ''}
+
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-1 flex-wrap">
+              ${passages.map((item, i) => {
+                const done = doneMap[item.id];
+                return `<button type="button" class="btn btn-sm ${i === readIdx ? 'btn-primary' : ''}" data-ridx="${i}">Bài ${i + 1} (${esc(item.band)})${done ? ' ✓' : ''}</button>`;
+              }).join('')}
+            </div>
+            ${doneMap[p.id] ? `<span class="badge badge-green">Cao nhất: ${doneMap[p.id].bestScore}%</span>` : ''}
+          </div>
+
+          <div class="reading-split">
+            <article class="card flex-col gap-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <span class="badge badge-blue">Reading · GĐ ${p.stageId} · Band ${esc(p.band)}</span>
+                  <h3 class="section-heading mt-2" style="font-size:1.28rem;">${esc(p.title)}</h3>
+                  <p class="text-xs text-muted mt-1">${esc(p.subtitle)} · <em>Bôi đen để Highlight hoặc bấm từ đơn để tra nghĩa &amp; lưu từ mới</em></p>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  <button type="button" class="btn btn-sm" id="rd-hl-btn">🖍 Highlight</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="rd-hl-clear">Xóa HL</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="rd-open-sim">🎓 Thi 60p</button>
+                </div>
+              </div>
+              <div class="flex-col gap-3" id="rd-passage-body">
+                ${p.paragraphs.map((para) => `
+                  <div class="passage-para">
+                    <span class="para-label">${esc(para.label)}</span>
+                    <p>${esc(para.text)}</p>
+                  </div>
+                `).join('')}
+              </div>
+              <details class="distractor-details">
+                <summary>Xem bảng Paraphrase Map (Từ câu hỏi ↔ Từ trong bài)</summary>
+                <div class="table-wrap mt-2">
+                  <table>
+                    <thead><tr><th>Trong câu hỏi</th><th>Trong bài đọc</th><th>Nghĩa</th></tr></thead>
+                    <tbody>
+                      ${p.paraphraseMap.map((pm) => `<tr><td>${esc(pm.questionTerm)}</td><td class="font-semibold">${esc(pm.passageTerm)}</td><td class="text-muted">${esc(pm.meaning)}</td></tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </article>
+
+            <div id="reading-quiz-mount"></div>
+          </div>
+        </div>
+      `;
+
+      const rtd = panel.querySelector('#read-theory-details');
+      if (rtd) rtd.addEventListener('toggle', () => { readingTheoryOpen = rtd.open; });
+
+      const rdSim = panel.querySelector('#rd-open-sim');
+      if (rdSim) rdSim.addEventListener('click', () => window.LexiApp.navigate('tests', { tab: 'ielts' }));
+
+      const hlBtn = panel.querySelector('#rd-hl-btn');
+      if (hlBtn) hlBtn.addEventListener('click', () => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) { window.LexiApp.ui.toast('Hãy bôi đen đoạn chữ trong bài đọc trước.'); return; }
+        const range = sel.getRangeAt(0);
+        const body = panel.querySelector('#rd-passage-body');
+        if (!body || !body.contains(range.commonAncestorContainer)) return;
+        try {
+          const mark = document.createElement('mark');
+          mark.className = 'reading-hl';
+          range.surroundContents(mark);
+          sel.removeAllRanges();
+        } catch (e) { window.LexiApp.ui.toast('Hãy bôi đen trong cùng một đoạn văn nhé.'); }
+      });
+      const hlClr = panel.querySelector('#rd-hl-clear');
+      if (hlClr) hlClr.addEventListener('click', () => {
+        panel.querySelectorAll('mark.reading-hl').forEach((m) => {
+          m.replaceWith(document.createTextNode(m.textContent || ''));
+        });
+      });
+
+      const pBody = panel.querySelector('#rd-passage-body');
+      if (pBody) pBody.addEventListener('dblclick', () => {
+        const raw = (window.getSelection() ? window.getSelection().toString() : '').trim().replace(/[^a-zA-Z-]/g, '');
+        if (!raw || raw.length < 2) return;
+        const hit = store.getAllVocab().find((w) => (w.word || '').toLowerCase() === raw.toLowerCase());
+        window.LexiApp.ui.openModal(`Tra từ nhanh: ${raw}`, hit ? `
+          <div class="flex-col gap-2 text-sm">
+            <div><strong style="font-size:1.15rem;">${esc(hit.word)}</strong> <span class="badge">${esc(hit.pos)}</span> <span class="vocab-ipa">${esc(hit.ipa || '')}</span></div>
+            <div class="font-semibold" style="color:var(--accent-primary);">${esc(hit.meaning)}</div>
+            ${hit.example ? `<div class="example-row"><div class="example-en">${esc(hit.example)}</div><div class="example-vi">${esc(hit.exampleVi || '')}</div></div>` : ''}
+            <button type="button" class="btn btn-sm btn-primary mt-2" id="pop-diff-save">★ Đánh dấu từ khó để ôn SRS</button>
+          </div>
+        ` : `
+          <div class="flex-col gap-2 text-sm">
+            <p class="text-muted">Chưa có "${esc(raw)}" trong kho offline. Bạn có thể lưu nhanh vào từ cá nhân:</p>
+            <input id="pop-custom-vi" class="input" placeholder="Nhập nghĩa tiếng Việt..." />
+            <button type="button" class="btn btn-sm btn-primary" id="pop-custom-save">+ Lưu vào kho từ cá nhân</button>
+          </div>
+        `);
+        const ds = document.getElementById('pop-diff-save');
+        if (ds && hit) ds.addEventListener('click', () => { store.toggleDifficultVocab(hit.id); window.LexiApp.ui.toast(`Đã đánh dấu "${hit.word}" là từ khó!`, 'success'); window.LexiApp.ui.closeModal(); });
+        const cs = document.getElementById('pop-custom-save');
+        if (cs) cs.addEventListener('click', () => {
+          const vi = (document.getElementById('pop-custom-vi').value || '').trim();
+          if (!vi) return;
+          store.addCustomVocab({ word: raw, meaning: vi, pos: 'n', topic: 'Reading Lookup', stageId: p.stageId || 3 });
+          window.LexiApp.ui.toast(`Đã lưu "${raw}" vào kho cá nhân!`, 'success');
+          window.LexiApp.ui.closeModal();
+        });
+      });
+
+      panel.querySelectorAll('[data-ridx]').forEach((b) => b.addEventListener('click', () => {
+        stopExtras(); readIdx = Number(b.getAttribute('data-ridx')); paintReading(panel);
+      }));
+
+      window.LexiApp.components.quizEngine.mount(panel.querySelector('#reading-quiz-mount'), {
+        title: `Bài tập Đọc hiểu — Bài ${readIdx + 1} (Band ${p.band})`,
+        subtitle: 'Câu sai tự động lưu vào Sổ tay lỗi sai (nhóm Đọc).',
+        questions: p.questions,
+        sourceLabel: `Đọc · GĐ ${p.stageId}`,
+        stageId: p.stageId,
+        passScore: 75,
+        onComplete: (summary) => store.recordReadingResult(p.id, summary.percentage)
+      });
+    }
+
+    function paintWriting(panel) {
+      const prompts = data.writing;
+      const theory = data.writingTheory || [];
+      const wp = prompts[writeIdx] || prompts[0];
+      const currentText = writeDraftMap[wp.id] || '';
+      const words = countWords(currentText);
+      const savedEssays = ((store.getState().skills && store.getState().skills.writingEssays) || []);
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          ${theory.length ? `
+            <details class="card card-muted" id="write-theory-details" ${writingTheoryOpen ? 'open' : ''}>
+              <summary class="font-bold text-sm" style="cursor:pointer;">📚 Lý thuyết &amp; Khung viết IELTS Writing Band 8.0 (${theory.length} chuyên đề)</summary>
+              <div class="grid-2 mt-3">
+                ${theory.map((t) => `
+                  <div class="example-row text-sm">
+                    <div class="font-bold text-success mb-1">${esc(t.title)}</div>
+                    <div class="text-muted">${esc(t.summary)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          ` : ''}
+
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-1 flex-wrap">
+              ${prompts.map((item, i) => `<button type="button" class="btn btn-sm ${i === writeIdx ? 'btn-primary' : ''}" data-widx="${i}">Đề ${i + 1} (${esc(item.band)})</button>`).join('')}
+            </div>
+            <span class="badge badge-amber">${esc(wp.taskType)}</span>
+          </div>
+
+          <section class="card card-accent flex-col gap-3">
+            <h3 class="card-title">${esc(wp.title)}</h3>
+            <p class="text-sm" style="line-height:1.65;">${esc(wp.prompt)}</p>
+            ${wp.dataTable ? `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr>${wp.dataTable.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+                  <tbody>${wp.dataTable.rows.map((r) => `<tr>${r.map((c, ci) => `<td class="${ci === 0 ? 'font-semibold' : 'mono'}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+                </table>
+              </div>
+            ` : ''}
+            ${wp.processSteps ? `
+              <div class="process-flow">
+                ${wp.processSteps.map((st) => `<div class="process-step">${esc(st)}</div>`).join('')}
+              </div>
+            ` : ''}
+            <details class="distractor-details">
+              <summary>Xem khung dàn ý chuẩn Band 8.0</summary>
+              <ul class="mt-2" style="margin:0; padding-left:1.2rem; font-size:0.87rem;">
+                ${wp.structureOutline.map((o) => `<li class="mb-1">${esc(o)}</li>`).join('')}
+              </ul>
+            </details>
+            <div class="flex items-center gap-1 flex-wrap">
+              <span class="text-xs text-muted">Cụm từ gợi ý (bấm để chèn):</span>
+              ${wp.band8Phrases.map((ph) => `<button type="button" class="btn btn-sm btn-ghost" data-insert-phrase="${esc(ph)}">+ ${esc(ph)}</button>`).join('')}
+            </div>
+          </section>
+
+          <section class="card flex-col gap-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <label class="card-title" for="wri-editor">Khu vực viết bài</label>
+              <span id="wri-count-badge" class="badge ${words >= wp.minWords ? 'badge-green' : 'badge-amber'}">${words} / ${wp.minWords}+ từ</span>
+            </div>
+            <textarea id="wri-editor" class="textarea" style="min-height:200px; line-height:1.7;" placeholder="Viết bài của bạn tại đây, sau đó nhấn Kiểm tra nhanh chuẩn Band 8.0...">${esc(currentText)}</textarea>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <button type="button" class="btn btn-sm" id="wri-analyze-btn">🔍 Phân tích nhanh</button>
+              <button type="button" class="btn btn-sm btn-amber" id="wri-local-eval-btn">Chấm 4 tiêu chí IELTS</button>
+              <button type="button" class="btn btn-primary" id="wri-save-btn">💾 Lưu bản nháp</button>
+            </div>
+
+            ${writeAnalysis ? `
+              <div class="card card-muted flex-col gap-3 mt-1">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <h4 class="card-title text-sm">Phân tích tự động (Offline)</h4>
+                  <div class="flex gap-2 flex-wrap">
+                    <span class="badge badge-blue">Đa dạng từ vựng: ${writeAnalysis.lexicalDiversity}%</span>
+                    <span class="badge badge-amber">${esc(writeAnalysis.readiness)}</span>
+                  </div>
+                </div>
+                ${writeAnalysis.issues.length ? `
+                  <div class="feedback-block wrong-box">
+                    <div class="font-bold text-error mb-1">Cần sửa ngay (${writeAnalysis.issues.length}):</div>
+                    <ul style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+                      ${writeAnalysis.issues.map((x) => `<li>${x}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
+                ${writeAnalysis.upgrades.length ? `
+                  <div class="feedback-block tip-box">
+                    <div class="font-bold mb-1">Gợi ý nâng cấp Band 8.0+ (${writeAnalysis.upgrades.length}):</div>
+                    <ul style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+                      ${writeAnalysis.upgrades.map((x) => `<li>${x}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
+                ${writeAnalysis.strengths.length ? `
+                  <div class="feedback-block correct-box">
+                    <div class="font-bold text-success mb-1">Điểm mạnh ghi nhận:</div>
+                    <ul style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+                      ${writeAnalysis.strengths.map((x) => `<li>${x}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+          </section>
+
+          <section class="grid-2">
+            <div class="card card-muted flex-col gap-2">
+              <span class="badge badge-amber" style="width:fit-content;">Bài mẫu Band 6.0</span>
+              <p class="text-sm" style="white-space:pre-line; line-height:1.65;">${esc(wp.modelBand6)}</p>
+            </div>
+            <div class="card card-accent flex-col gap-2">
+              <span class="badge badge-green" style="width:fit-content;">Bài mẫu Band 8.0+</span>
+              <p class="text-sm" style="white-space:pre-line; line-height:1.65;">${esc(wp.modelBand8)}</p>
+              <div class="text-xs text-muted mt-1">
+                <strong>Điểm nâng cấp từ 6.0 → 8.0+:</strong>
+                <ul style="margin:4px 0 0; padding-left:1.1rem;">
+                  ${wp.upgradeNotes.map((u) => `<li>${esc(u)}</li>`).join('')}
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          ${savedEssays.length ? `
+            <section class="flex-col gap-2">
+              <h3 class="card-title">Bài viết đã lưu (${savedEssays.length})</h3>
+              ${savedEssays.slice(0, 8).map((e) => `
+                <details class="card card-muted">
+                  <summary class="flex items-center justify-between gap-2" style="cursor:pointer;">
+                    <span class="font-semibold text-sm">${esc(e.title)}</span>
+                    <span class="flex items-center gap-2">
+                      <span class="badge badge-green">${e.wordCount} từ</span>
+                      <span class="text-xs text-muted">${new Date(e.date).toLocaleDateString('vi-VN')}</span>
+                    </span>
+                  </summary>
+                  <p class="text-sm mt-3" style="white-space:pre-line; line-height:1.65;">${esc(e.text)}</p>
+                  <div class="flex justify-end mt-2">
+                    <button type="button" class="btn btn-sm btn-ghost text-error" data-del-essay="${esc(e.id)}">Xóa bài</button>
+                  </div>
+                </details>
+              `).join('')}
+            </section>
+          ` : ''}
+        </div>
+      `;
+
+      const wtd = panel.querySelector('#write-theory-details');
+      if (wtd) wtd.addEventListener('toggle', () => { writingTheoryOpen = wtd.open; });
+
+      panel.querySelectorAll('[data-widx]').forEach((b) => b.addEventListener('click', () => {
+        writeIdx = Number(b.getAttribute('data-widx')); writeAnalysis = null; paintWriting(panel);
+      }));
+      const editor = panel.querySelector('#wri-editor');
+      const badge = panel.querySelector('#wri-count-badge');
+      editor.addEventListener('input', () => {
+        writeDraftMap[wp.id] = editor.value;
+        const wc = countWords(editor.value);
+        badge.textContent = `${wc} / ${wp.minWords}+ từ`;
+        badge.className = `badge ${wc >= wp.minWords ? 'badge-green' : 'badge-amber'}`;
+      });
+      panel.querySelectorAll('[data-insert-phrase]').forEach((b) => b.addEventListener('click', () => {
+        const phrase = b.getAttribute('data-insert-phrase');
+        const cur = editor.value;
+        editor.value = cur + (cur && !cur.endsWith(' ') ? ' ' : '') + phrase + ' ';
+        writeDraftMap[wp.id] = editor.value; editor.focus(); editor.dispatchEvent(new Event('input'));
+      }));
+      panel.querySelector('#wri-analyze-btn').addEventListener('click', () => {
+        writeDraftMap[wp.id] = editor.value; writeAnalysis = analyzeWriting(editor.value, wp.minWords); paintWriting(panel);
+      });
+      const wriAiBtn = panel.querySelector('#wri-local-eval-btn');
+      if (wriAiBtn) wriAiBtn.addEventListener('click', async () => {
+        writeDraftMap[wp.id] = editor.value;
+        if (!editor.value.trim()) { window.LexiApp.ui.toast('Hãy viết ít nhất vài câu trước khi chấm.', 'error'); return; }
+        window.LexiApp.ui.toast('Đang phân tích 4 tiêu chí IELTS...');
+        const ev = await window.LexiApp.feedback.evaluateWriting(editor.value, wp);
+        const txt = window.LexiApp.feedback.formatEvalText(ev);
+        window.LexiApp.ui.openModal(`Chấm Writing 4 Tiêu chí (${ev.source})`, `<div class="text-sm" style="white-space:pre-wrap; line-height:1.65;">${esc(txt)}</div>`);
+      });
+      panel.querySelector('#wri-save-btn').addEventListener('click', () => {
+        const text = editor.value.trim();
+        if (!text) { window.LexiApp.ui.toast('Hãy nhập nội dung bài viết trước khi lưu.', 'error'); return; }
+        store.saveWritingEssay({ promptId: wp.id, title: wp.title, stageId: wp.stageId, text, wordCount: countWords(text) });
+        window.LexiApp.ui.toast('Đã lưu bài viết vào bộ nhớ riêng tư!', 'success');
+        paintWriting(panel);
+      });
+      panel.querySelectorAll('[data-del-essay]').forEach((b) => b.addEventListener('click', () => {
+        store.deleteWritingEssay(b.getAttribute('data-del-essay')); window.LexiApp.ui.toast('Đã xóa bài viết.'); paintWriting(panel);
+      }));
+    }
+
+    function paint() {
+      stopExtras();
+      const bands = store.calculateSkillBands();
+
+      container.innerHTML = `
+        <div class="flex-col gap-5">
+          <div class="flex items-start justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="section-heading">Luyện đủ 4 Kỹ năng IELTS (Mục tiêu Band 8.0)</h2>
+              <p class="section-subtitle">Luyện từng kỹ năng tại đây hoặc mở phòng thi để làm đề đủ phần.</p>
+              <button type="button" class="btn btn-primary mt-2" id="fp-open">Chọn band và đề thi IELTS · TOEIC</button>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <span class="text-sm text-muted">Chỉ số luyện tập nội bộ</span>
+              <span class="badge badge-blue">Nghe: ${bands.listening.toFixed(1)}</span>
+              <span class="badge badge-amber">Nói: ${bands.speaking.toFixed(1)}</span>
+              <span class="badge badge-green">Đọc: ${bands.reading.toFixed(1)}</span>
+              <span class="badge">Viết: ${bands.writing.toFixed(1)}</span>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="4 kỹ năng IELTS">
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'listening' ? 'active' : ''}" data-sk-tab="listening">🎧 Nghe (3 cấp)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'speaking' ? 'active' : ''}" data-sk-tab="speaking">🎙 Nói (3 cấp)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'reading' ? 'active' : ''}" data-sk-tab="reading">📖 Đọc (${data.reading.length} bài)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'writing' ? 'active' : ''}" data-sk-tab="writing">✍ Viết (${data.writing.length} đề)</button>
+          </div>
+
+          <div id="skills-panel"></div>
+        </div>
+      `;
+
+      container.querySelector('#fp-open').onclick=()=>window.LexiApp.navigate('tests');
+      container.querySelectorAll('[data-sk-tab]').forEach((b) => b.addEventListener('click', () => {
+        activeTab = b.getAttribute('data-sk-tab'); paint();
+      }));
+
+      const panel = container.querySelector('#skills-panel');
+      if (activeTab === 'listening') paintListening(panel);
+      else if (activeTab === 'speaking') paintSpeaking(panel);
+      else if (activeTab === 'reading') paintReading(panel);
+      else paintWriting(panel);
+    }
+
+    paint();
+  }
+
+  window.LexiApp.views.skills = { render, cleanup: stopExtras };
+})();

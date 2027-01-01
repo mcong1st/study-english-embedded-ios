@@ -1,0 +1,96 @@
+name: Build Unsigned iOS IPA (Study EN EMB v26)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Capacitor & Generate iOS Project
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+          if [ -f ios/App/Podfile ]; then
+            cd ios/App && pod install --repo-update
+          fi
+
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata
+        run: |
+          ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          ls -la "$ICON_DIR"
+          for f in "$ICON_DIR"/*.png; do
+            [ -e "$f" ] && cp assets/AppIcon-1024.png "$f"
+          done
+          if [ ! -e "$ICON_DIR/AppIcon-512@2x.png" ]; then
+            cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
+          fi
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.26'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '26'" ios/App/App/Info.plist || true
+
+      - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
+        run: |
+          if [ -d ios/App/App.xcworkspace ]; then
+            BUILD_TARGET="-workspace ios/App/App.xcworkspace"
+          else
+            BUILD_TARGET="-project ios/App/App.xcodeproj"
+          fi
+          echo "Using: $BUILD_TARGET"
+          xcodebuild \
+            $BUILD_TARGET \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package StudyEnglishEmbedded.ipa & Verify Mach-O Binary
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          file "$APP_PATH/App"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/App.app
+          zip -qry StudyEnglishEmbedded.ipa Payload
+          ls -lh StudyEnglishEmbedded.ipa
+
+      - name: Upload StudyEnglishEmbedded.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyEnglishEmbedded-iOS-IPA
+          path: StudyEnglishEmbedded.ipa
+          retention-days: 90
+
+      - name: Publish Direct Download Release (v1.0.26)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.26"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" StudyEnglishEmbedded.ipa --clobber
+          else
+            gh release create "$TAG" StudyEnglishEmbedded.ipa \
+              --title "Study EN·EMB v26 (iPhone .ipa)" \
+              --notes "Bản cài đặt iOS Offline 100% (ARM64 WKWebView) gồm: Không gian Tiếng Anh (A0→IELTS 8.0+, 25 chủ đề Giao tiếp) + Không gian Nhúng (52 Bài Lý thuyết, 18 Sổ tay, Học viện Thiết kế Mạch PCB KiCad·Altium·Cadence với 7 sơ đồ SVG, 38 Bài Code tay, 54 Câu Phỏng vấn, 110 Quiz). Cài lên iPhone qua TrollStore / SideStore / AltStore / ESign / Sideloadly."
+          fi
