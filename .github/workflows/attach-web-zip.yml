@@ -1,0 +1,31 @@
+name: Attach Web ZIP & Docs to Release v1.0.26
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package study-english-vn-updated.zip from www/
+        run: |
+          cd www
+          zip -qry ../study-english-vn-updated.zip .
+          cd ..
+          ls -lh study-english-vn-updated.zip
+
+      - name: Upload Web ZIP, Mobileconfig, and PDF to Release v1.0.26
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v1.0.26 \
+            study-english-vn-updated.zip \
+            www/docs/Study-English-Embedded-iPhone.mobileconfig \
+            www/docs/Lo_Trinh_Tieng_Anh_va_Ky_Thuat_Nhung_A_den_B.pdf \
+            --clobber
