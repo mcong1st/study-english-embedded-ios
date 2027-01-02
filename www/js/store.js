@@ -48,6 +48,7 @@ window.LexiApp = window.LexiApp || {};
         kpiPreset: 'accelerated',
         currentStageId: 1,
         theme: 'light',
+        themePreset: 'aurora',
         accent: 'en-GB',
         placementBand: null
       },
@@ -115,6 +116,14 @@ window.LexiApp = window.LexiApp || {};
         dualDailyChecks: {},
         datasheetDone: {},
         quizBestScore: 0
+      },
+      lms: {
+        notes: [],
+        bookmarks: {},
+        exerciseAttempts: {},
+        labChecks: {},
+        projectMilestones: {},
+        history: []
       }
     };
   }
@@ -146,8 +155,8 @@ window.LexiApp = window.LexiApp || {};
         !Array.isArray(bVal) &&
         !Array.isArray(oVal)
       ) {
-        // Do not recursively merge dictionary maps (completedChapters, srs, mistakes, skill maps, embedded maps)
-        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone'].includes(key)) {
+        // Do not recursively merge dictionary maps (completedChapters, srs, mistakes, skill maps, embedded maps, lms maps)
+        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone', 'bookmarks', 'exerciseAttempts', 'labChecks', 'projectMilestones'].includes(key)) {
           out[key] = { ...oVal };
         } else {
           out[key] = deepMerge(bVal, oVal);
@@ -159,13 +168,22 @@ window.LexiApp = window.LexiApp || {};
     return out;
   }
 
-  function save() {
+  function save(skipCloud) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       // Ignore quota errors gracefully
     }
     notify();
+    if (!skipCloud && window.LexiApp.cloud && window.LexiApp.cloud.scheduleSync) {
+      window.LexiApp.cloud.scheduleSync();
+    }
+  }
+
+  function replaceStateFromCloud(remoteObj) {
+    if (!remoteObj || typeof remoteObj !== 'object') return;
+    state = deepMerge(defaultState(), remoteObj);
+    save(true);
   }
 
   const listeners = new Set();
@@ -1146,6 +1164,151 @@ window.LexiApp = window.LexiApp || {};
     };
   }
 
+  function getLmsState() {
+    if (!state.lms || typeof state.lms !== 'object') {
+      state.lms = { notes: [], bookmarks: {}, exerciseAttempts: {}, labChecks: {}, projectMilestones: {}, history: [] };
+    }
+    return state.lms;
+  }
+
+  function pushLmsHistory(entry) {
+    const lms = getLmsState();
+    if (!Array.isArray(lms.history)) lms.history = [];
+    lms.history.unshift({
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      academy: entry.academy || 'english',
+      title: String(entry.title || '').slice(0, 120),
+      kind: entry.kind || 'Đánh giá',
+      score: entry.score != null ? Number(entry.score) : null,
+      date: new Date().toISOString()
+    });
+    if (lms.history.length > 100) lms.history = lms.history.slice(0, 100);
+  }
+
+  function addLmsNote({ academy, topic, text }) {
+    const lms = getLmsState();
+    if (!Array.isArray(lms.notes)) lms.notes = [];
+    lms.notes.unshift({
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      academy: academy || 'english',
+      topic: String(topic || '').slice(0, 80),
+      text: String(text || '').slice(0, 1500),
+      updatedAt: new Date().toISOString()
+    });
+    if (lms.notes.length > 100) lms.notes = lms.notes.slice(0, 100);
+    save();
+  }
+
+  function deleteLmsNote(noteId) {
+    const lms = getLmsState();
+    lms.notes = (lms.notes || []).filter((n) => n.id !== noteId);
+    save();
+  }
+
+  function toggleLmsBookmark(item) {
+    if (!item || !item.id) return false;
+    const lms = getLmsState();
+    if (!lms.bookmarks) lms.bookmarks = {};
+    if (lms.bookmarks[item.id]) {
+      delete lms.bookmarks[item.id];
+      save();
+      return false;
+    }
+    lms.bookmarks[item.id] = {
+      id: item.id,
+      academy: item.academy || 'english',
+      kind: item.kind || 'Mục đã lưu',
+      title: String(item.title || item.id).slice(0, 120),
+      route: item.route || 'academy',
+      params: item.params || {},
+      savedAt: new Date().toISOString()
+    };
+    save();
+    return true;
+  }
+
+  function isLmsBookmarked(itemId) {
+    const lms = getLmsState();
+    return Boolean(lms.bookmarks && lms.bookmarks[itemId]);
+  }
+
+  function recordExerciseAttempt({ id, title, academy, domain, difficulty, passed, score }) {
+    const lms = getLmsState();
+    if (!lms.exerciseAttempts) lms.exerciseAttempts = {};
+    const prev = lms.exerciseAttempts[id] || { passed: false, bestScore: 0, attempts: 0 };
+    lms.exerciseAttempts[id] = {
+      passed: Boolean(prev.passed || passed),
+      bestScore: Math.max(Number(prev.bestScore || 0), Number(score || 0)),
+      attempts: Number(prev.attempts || 0) + 1,
+      lastScore: Number(score || 0),
+      domain: domain || '',
+      academy: academy || 'english',
+      difficulty: difficulty || 'Basic',
+      lastDate: new Date().toISOString()
+    };
+    touchStreak();
+    pushLmsHistory({ academy, title, kind: `Bài tập (${difficulty})`, score });
+    save();
+  }
+
+  function toggleLabCheck(key) {
+    const lms = getLmsState();
+    if (!lms.labChecks) lms.labChecks = {};
+    lms.labChecks[key] = !lms.labChecks[key];
+    if (lms.labChecks[key]) {
+      touchStreak();
+      pushLmsHistory({ academy: key.includes('emb') ? 'embedded' : 'pcb', title: `Nghiệm thu tiêu chí Lab (${key})`, kind: 'Practical Lab', score: 100 });
+    }
+    save();
+  }
+
+  function toggleProjectMilestone(key) {
+    const lms = getLmsState();
+    if (!lms.projectMilestones) lms.projectMilestones = {};
+    lms.projectMilestones[key] = !lms.projectMilestones[key];
+    if (lms.projectMilestones[key]) {
+      touchStreak();
+      pushLmsHistory({ academy: 'embedded', title: `Hoàn thành cột mốc dự án (${key})`, kind: 'Project Milestone', score: 100 });
+    }
+    save();
+  }
+
+  function getLmsCompetencySummary() {
+    const lms = getLmsState();
+    const bank = (window.LexiApp.ACADEMY_EXERCISES && window.LexiApp.ACADEMY_EXERCISES.items) || [];
+    const attempts = lms.exerciseAttempts || {};
+    const domainStats = {};
+    let passedExercises = 0;
+
+    bank.forEach((ex) => {
+      const a = attempts[ex.id];
+      if (!a) return;
+      if (a.passed) passedExercises++;
+      if (!domainStats[ex.domain]) domainStats[ex.domain] = { sum: 0, cnt: 0 };
+      domainStats[ex.domain].sum += Number(a.bestScore || 0);
+      domainStats[ex.domain].cnt += 1;
+    });
+
+    const weakDomains = [];
+    const masteredDomains = [];
+    Object.keys(domainStats).forEach((dom) => {
+      const avg = domainStats[dom].sum / domainStats[dom].cnt;
+      if (avg < 75) weakDomains.push(dom);
+      else masteredDomains.push(dom);
+    });
+
+    const labChecksDone = Object.values(lms.labChecks || {}).filter(Boolean).length;
+    const projMilestonesDone = Object.values(lms.projectMilestones || {}).filter(Boolean).length;
+    return {
+      passedExercises,
+      totalExercises: bank.length,
+      weakDomains,
+      masteredDomains,
+      labChecksDone,
+      projMilestonesDone
+    };
+  }
+
   function resetAllData() {
     state = defaultState();
     ensureDailyPack();
@@ -1196,6 +1359,7 @@ window.LexiApp = window.LexiApp || {};
     deleteCustomResource,
     exportData,
     importData,
+    replaceStateFromCloud,
     saveExamProgress,
     getExamProgress,
     clearExamProgress,
@@ -1220,6 +1384,15 @@ window.LexiApp = window.LexiApp || {};
     toggleDualDailyCheck,
     isDatasheetDone,
     toggleDatasheetDone,
+    getLmsState,
+    addLmsNote,
+    deleteLmsNote,
+    toggleLmsBookmark,
+    isLmsBookmarked,
+    recordExerciseAttempt,
+    toggleLabCheck,
+    toggleProjectMilestone,
+    getLmsCompetencySummary,
     resetAllData,
     touchStreak
   };

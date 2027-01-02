@@ -1,4 +1,4 @@
-name: Build & Release v1.0.32 (IPA + Windows EXE + Web ZIP)
+name: Build & Release v1.0.33 (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
             cd ios/App && pod install --repo-update
           fi
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.32)
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.33)
         run: |
           ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
           ls -la "$ICON_DIR"
@@ -96,8 +96,8 @@ jobs:
             cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
           fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.32'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '32'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.33'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '33'" ios/App/App/Info.plist || true
 
       - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
         run: |
@@ -137,7 +137,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v1.0.32
+    name: Publish GitHub Release v1.0.33
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -157,30 +157,28 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v1.0.32 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v1.0.33 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.32"
+          TAG="v1.0.33"
           NOTES=$(cat <<'EOF'
-          ## Study EN·EMB v32 — Lộ trình Tiếng Anh Mất gốc (A0) → IELTS 8.0+ Trọn vẹn + 24 Chương (6 Phase × 4 Chương)
+          ## Study EN·EMB·PCB v1.0.33 — Complete Professional 3-Academy Platform (Aurora Gradient UI · Auth · BXH XP Tuần · 7-Type Exercises · 12 Labs · Capstone · LMS)
 
-          ### Điểm mới nổi bật ở bản v32
-          1. **Đồng bộ nhãn không gian `🇬🇧 A0→8.0`:** Xóa bỏ hiểu lầm chỉ học từ Band 6.0 — toàn bộ Sidebar, Topbar, Dashboard và thanh điều hướng iPhone hiển thị rõ lộ trình **Mất gốc (0.0) → Giao tiếp → IELTS 8.0+**.
-          2. **Mở rộng mạnh Phase 1–4 (+8 Chương Nền tảng → 24 Chương đều 6 Phase × 4 Chương):**
-             - **Phase 1 (A0 → A1 · Band 0.0–2.5):** Thêm `P1.3` (Đại từ Chủ/Tân/Sở hữu, Số -teen/-ty, Giờ giấc, Wh-/Yes-No) & `P1.4` (30 Khung câu Sống còn & There is/There are).
-             - **Phase 2 (A1 → A2 · Band 2.5–4.0):** Thêm `1.3` (Ghép câu and/but/so/because, Trạng từ tần suất, before/after + V-ing) & `1.4` (Đoạn văn 4–5 câu, Skimming & chống Comma Splice).
-             - **Phase 3 (A2 → B1 · Band 4.0–5.5):** Thêm `2.3` (Khung viết PEEL & tả biểu đồ Task 1: to/by/of) & `2.4` (Nghe bắt bẫy Distractors & mở rộng Speaking A-R-E).
-             - **Phase 4 (B1 → B2 · Band 5.5–6.5):** Thêm `3.3` (4 kỹ thuật Paraphrase & bẫy TRUE/FALSE/NOT GIVEN) & `3.4` (Khung bài luận Task 2 4 đoạn 250+ từ & kiểm soát thời gian).
-          3. **Thang Nâng Band 5 Nấc (`🪜 Thang Band A0→8.0+`):**
-             - **5 Nấc có Cổng kiểm tra (Exit Gate):** `0.0–3.5` → `4.0–5.0` → `5.5–6.5` → `7.0–7.5` → `8.0+`, kèm nút **`📘 Học Phase này →`** nhảy thẳng tới Phase tương ứng + bảng Rubric chính thức IELTS 6.0→8.0+.
-             - **12 Chuỗi Tiến Hóa Câu 5 Bậc (`3.5 → 5.0 → 6.0 → 7.0 → 8.0+`):** Cùng 1 ý tiếng Việt nâng cấp trực tiếp qua 5 mốc Band, có nút nghe mẫu TTS (`🔊`) ở từng bậc, song song chế độ **12 Cặp nước rút 6.0→8.0+** và **10 Hội thoại Shadowing**.
-          4. **Giữ trọn vẹn hệ sinh thái v31:** 3 không gian chống rối mắt, Focus Mode, 70 Lý thuyết Nhúng (200 chương), 50 Code tay, 32 Tài liệu Gốc, 12 Cấp PCB (36 chương), Stackup 2·4·6·8L, Đồ án PCB 4 lớp A→Z, 8 Máy tính Kỹ sư, 164 Quiz & 85 Phỏng vấn.
+          ### Điểm mới nổi bật ở bản v1.0.33
+          1. **Giao diện Aurora Gradient hiện đại & 🎨 Theme Studio 5 Chủ đề:** *Aurora Gradient*, *Cyber Neon*, *Sunset Vibrant*, *Ocean Glass*, *Academic Clean*, Glassmorphism mượt mà, Confetti ăn mừng, tối ưu iPhone 390px không tràn ngang.
+          2. **Tài khoản, Đồng bộ Cloud & 🏆 Bảng xếp hạng XP Tuần:** Đăng nhập Google 1-click & Email/Mật khẩu, tự động đồng bộ đa thiết bị, Bảng xếp hạng XP tuần + 12 Huy hiệu thành tựu kết nối trực tiếp Cloud API (`https://study-en-emb-761038236584.asia-southeast1.run.app`) và vẫn học mượt **100% Offline** khi mất mạng!
+          3. **Học viện 3 Trụ cột chuẩn hóa (`🎓 Học viện · Lab · Capstone · LMS`):**
+             - **Bản đồ Kiến thức:** IELTS 6 Giai đoạn (`A0 → 8.0+`, 24 chương), **Embedded Systems 30 Chuyên đề**, **Electronics & PCB Design 28 Chuyên đề**, cùng **3 bài mẫu chuyên sâu 9 câu hỏi sư phạm**.
+             - **Bộ máy Bài tập Đa dạng (7 loại · 6 mức độ thích ứng):** Tự tính toán kỹ thuật (công thức + sai số ±%), dự đoán `sizeof` Alignment, tìm bug `BSRR`/`volatile`/FreeRTOS Mutex, chẩn đoán mạch/PCB/CAN/EMC, ghép cặp DFM/Grammar, IELTS TFNG + Paraphrase Map & tự chấm 4 tiêu chí Writing.
+             - **12 Phòng Lab Thực hành đủ 11 mục** (6 Embedded + 6 Electronics/PCB có checklist nghiệm thu).
+             - **4 Cấp Dự án Kỹ thuật & Capstone:** *Digital Dashboard & Embedded Safety System* (`STM32F103` + `STM32F407` · CAN 500 kbps · BLE · TFT · VL53L0X · MPU6050 · Motor PID · 4-Layer PCB) có sơ đồ khối SVG & 16 hạng mục kỹ thuật.
+             - **LMS Cá nhân:** Ghi chú CRUD, Dấu trang, Lịch sử đánh giá & chẩn đoán chủ đề yếu.
 
-          ### Trọn bộ 3 file Offline
-          - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline, tự lưu tiến độ mãi mãi.
+          ### Trọn bộ 3 file Offline (có hỗ trợ đồng bộ Cloud khi có mạng)
           - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
-          - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc kéo thả Netlify Drop.
+          - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline, tự lưu tiến độ mãi mãi.
+          - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc kéo thả host tĩnh.
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -189,12 +187,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study EN·EMB v32 (Mất gốc A0→8.0+ · 24 Chương · Thang 5 Nấc · Nhúng · PCB · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study EN·EMB·PCB v33 (3-Academy LMS · Aurora UI · BXH XP · 12 Labs · Capstone · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study EN·EMB v32 (Mất gốc A0→8.0+ · 24 Chương · Thang 5 Nấc · Nhúng · PCB · IPA · EXE · ZIP)" \
+              --title "Study EN·EMB·PCB v33 (3-Academy LMS · Aurora UI · BXH XP · 12 Labs · Capstone · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi

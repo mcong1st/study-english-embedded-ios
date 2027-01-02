@@ -1,8 +1,8 @@
-const CACHE_NAME = 'study-english-offline-v32';
+const CACHE_NAME = 'study-english-offline-v34';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=32',
+  './manifest.json?v=33',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   './css/components.css',
   './css/club.css',
   './css/embedded.css?v=31',
+  './css/themes-vibrant.css?v=34',
   './js/data/curriculum-stages-1-3.js',
   './js/data/curriculum-stages-4-5.js',
   './js/data/phase-0-foundation.js',
@@ -70,11 +71,20 @@ const CORE_ASSETS = [
   './js/data/embedded-labs-v31.js?v=31',
   './js/data/embedded-official-library.js?v=31',
   './js/data/embedded-pcb-practice-v31.js?v=31',
+  './js/data/academy-curricula-v34.js?v=34',
+  './js/data/academy-exercises-v34.js?v=34',
+  './js/data/academy-labs-projects-v34.js?v=34',
+  './js/firebase-cloud.bundle.js?v=33',
+  './js/fx-engine.js?v=33',
   './js/speech.js',
-  './js/store.js?v=31',
+  './js/store.js?v=34',
   './js/practice-feedback.js',
   './js/components/quiz-engine.js',
-  './js/components/dashboard.js?v=32',
+  './js/components/exercise-engine.js?v=34',
+  './js/components/auth-view.js?v=33',
+  './js/components/leaderboard-view.js?v=33',
+  './js/components/academy-hub.js?v=34',
+  './js/components/dashboard.js?v=34',
   './js/components/roadmap.js?v=29',
   './js/components/grammar-view.js?v=31',
   './js/components/skills-studio.js?v=32',
@@ -89,7 +99,7 @@ const CORE_ASSETS = [
   './js/components/mistake-vault.js?v=29',
   './js/components/settings.js?v=29',
   './js/components/embedded-view.js?v=31',
-  './js/app.js?v=31',
+  './js/app.js?v=34',
 ];
 
 self.addEventListener('install', (event) => {
@@ -119,6 +129,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   const isCodeAsset = /\.(html|js|css)$/.test(url.pathname) || url.pathname === '/';
   const netReq = isCodeAsset ? new Request(req, { cache: 'no-cache' }) : req;

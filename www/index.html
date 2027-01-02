@@ -1,30 +1,36 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="light" data-ws-mode="english">
+<html lang="vi" data-theme="light" data-preset="aurora" data-ws-mode="english">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f294d" />
-  <meta name="description" content="Study English &amp; Embedded — 3 Không gian học tập độc lập &amp; chống rối mắt: IELTS 8.0+ (A0 → Band 8.0+, Connected Speech, 120 C1/C2 Chunks), Lập trình Nhúng (70 Lý thuyết 200 chương, 50 Code tay, 32 Tài liệu Gốc, 4 Máy tính), Thiết kế PCB (12 Cấp 36 chương, Stackup 2-4-6-8L, Đồ án A→Z, 4 Máy tính PCB, 164 Quiz, 85 Phỏng vấn)." />
-  <meta property="og:title" content="Study EN · EMB · PCB — 3 Không gian Song song (IELTS 8.0+ · Nhúng A→B · PCB 2-4-6-8L)" />
-  <meta property="og:description" content="Giao diện 3 không gian chống rối mắt + Chế độ Đọc Tập Trung: Tiếng Anh IELTS 8.0+, Kỹ thuật Nhúng A→B và Thiết kế Mạch PCB chuyên sâu chuẩn quốc tế." />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="description" content="Study English &amp; Embedded — Nền tảng học song song 3 trụ cột hiện đại: Tiếng Anh A0 → IELTS 8.0+ (24 chương), Lập trình Nhúng A→B (70 Lý thuyết, 50 Code tay), Thiết kế PCB 2·4·6·8L, Đồng bộ tài khoản &amp; Bảng xếp hạng XP tuần." />
+  <meta property="og:title" content="Study EN · EMB · PCB — A0→8.0+ · Nhúng A→B · PCB 2-4-6-8L · BXH XP Tuần" />
+  <meta property="og:description" content="Giao diện Gradient hiện đại + Đồng bộ tài khoản + Bảng xếp hạng XP tuần: Tiếng Anh A0→8.0+, Kỹ thuật Nhúng A→B và Thiết kế Mạch PCB chuyên sâu." />
   <meta property="og:type" content="website" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Study EN·EMB" />
-  <link rel="manifest" href="manifest.json?v=32" />
+  <link rel="manifest" href="manifest.json?v=33" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-  <title>Study EN · EMB · PCB — IELTS 8.0+ · Lập trình Nhúng · Thiết kế PCB</title>
+  <title>Study EN · EMB · PCB — A0→8.0+ · Lập trình Nhúng · Thiết kế PCB</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/club.css" />
   <link rel="stylesheet" href="css/embedded.css?v=31" />
+  <link rel="stylesheet" href="css/themes-vibrant.css?v=34" />
 </head>
 <body>
+  <div class="aurora-backdrop" aria-hidden="true">
+    <div class="aurora-orb aurora-orb-1"></div>
+    <div class="aurora-orb aurora-orb-2"></div>
+    <div class="aurora-orb aurora-orb-3"></div>
+  </div>
   <div class="app-shell">
     <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
@@ -96,6 +102,16 @@
         <button class="nav-item active" type="button" data-route="dashboard">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span class="nav-label">Tổng quan 3 Mảng</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="academy">
+          <span aria-hidden="true">🎓</span>
+          <span class="nav-label">Học viện · Lab · Capstone · LMS</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="leaderboard">
+          <span aria-hidden="true">🏆</span>
+          <span class="nav-label">BXH XP Tuần &amp; Huy hiệu</span>
         </button>
 
         <!-- NHÓM 1: KHÔNG GIAN TIẾNG ANH A0 → 8.0+ -->
@@ -248,8 +264,8 @@
       </nav>
 
       <div class="sidebar-footer">
-        <span class="private-dot" aria-hidden="true"></span>
-        <span>Học Offline · Lưu trên máy này</span>
+        <span id="sidebar-sync-dot" class="sync-dot offline" aria-hidden="true"></span>
+        <span id="sidebar-sync-text">Đăng nhập để đồng bộ &amp; BXH</span>
       </div>
     </aside>
 
@@ -273,6 +289,10 @@
             <span aria-hidden="true">📖</span>
             <span class="focus-btn-label">Tập trung</span>
           </button>
+          <button id="theme-studio-btn" class="btn btn-sm theme-studio-btn" type="button" title="Chọn 5 chủ đề màu Gradient & Neon">
+            <span aria-hidden="true">🎨</span>
+            <span class="theme-studio-label">Chủ đề</span>
+          </button>
           <button id="notif-btn" class="btn btn-sm btn-icon notif-btn" type="button" aria-label="Thông báo học tập" title="Thông báo học tập">
             <span aria-hidden="true">🔔</span>
             <span id="notif-badge" class="notif-dot" style="display:none;"></span>
@@ -285,6 +305,9 @@
           <button id="theme-toggle-btn" class="btn btn-sm" type="button" aria-label="Đổi giao diện sáng tối">
             <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
             <span id="theme-toggle-label">Tối</span>
+          </button>
+          <button id="auth-topbar-btn" class="auth-topbar-btn guest" type="button" aria-label="Đăng nhập hoặc quản lý tài khoản">
+            <span>🔐 Đăng nhập</span>
           </button>
         </div>
       </header>
@@ -435,11 +458,20 @@
   <script defer src="js/data/embedded-labs-v31.js?v=31"></script>
   <script defer src="js/data/embedded-official-library.js?v=31"></script>
   <script defer src="js/data/embedded-pcb-practice-v31.js?v=31"></script>
+  <script defer src="js/data/academy-curricula-v34.js?v=34"></script>
+  <script defer src="js/data/academy-exercises-v34.js?v=34"></script>
+  <script defer src="js/data/academy-labs-projects-v34.js?v=34"></script>
+  <script defer src="js/firebase-cloud.bundle.js?v=33"></script>
+  <script defer src="js/fx-engine.js?v=33"></script>
   <script defer src="js/speech.js"></script>
-  <script defer src="js/store.js?v=31"></script>
+  <script defer src="js/store.js?v=34"></script>
   <script defer src="js/practice-feedback.js"></script>
   <script defer src="js/components/quiz-engine.js"></script>
-  <script defer src="js/components/dashboard.js?v=32"></script>
+  <script defer src="js/components/exercise-engine.js?v=34"></script>
+  <script defer src="js/components/auth-view.js?v=33"></script>
+  <script defer src="js/components/leaderboard-view.js?v=33"></script>
+  <script defer src="js/components/academy-hub.js?v=34"></script>
+  <script defer src="js/components/dashboard.js?v=34"></script>
   <script defer src="js/components/roadmap.js?v=29"></script>
   <script defer src="js/components/grammar-view.js?v=31"></script>
   <script defer src="js/components/skills-studio.js?v=32"></script>
@@ -454,6 +486,6 @@
   <script defer src="js/components/mistake-vault.js?v=29"></script>
   <script defer src="js/components/settings.js?v=29"></script>
   <script defer src="js/components/embedded-view.js?v=31"></script>
-  <script defer src="js/app.js?v=31"></script>
+  <script defer src="js/app.js?v=34"></script>
 </body>
 </html>

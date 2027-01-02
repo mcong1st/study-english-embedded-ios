@@ -148,8 +148,33 @@ window.LexiApp.views = window.LexiApp.views || {};
         return '<span class="badge badge-cyan">⚡ Nhúng</span>';
       };
 
+      const cloudUser = window.LexiApp.cloud && window.LexiApp.cloud.getUser();
+      const cloudStats = window.LexiApp.cloud && window.LexiApp.cloud.getStats();
+      const greetingName = esc((cloudUser && cloudUser.displayName) || (profile && profile.name) || 'Bạn');
+      const bannerLevel = (cloudStats && cloudStats.level) || 1;
+      const bannerXpWeek = (cloudStats && cloudStats.xpWeek) || 0;
+
       container.innerHTML = `
         <div class="flex-col gap-5">
+          <!-- HERO BANNER HIỆN ĐẠI: TÀI KHOẢN · XP TUẦN · THEME STUDIO -->
+          <section class="lb-hero-banner" aria-label="Bảng điều khiển nhanh">
+            <div class="flex-col gap-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="auth-hero-pill">${cloudUser ? `☁️ Đang đồng bộ · Level ${bannerLevel}` : '✨ Chế độ Khách · Bấm Đăng nhập để đồng bộ'}</span>
+                ${cloudUser ? `<span class="auth-hero-pill">⚡ +${bannerXpWeek.toLocaleString('vi-VN')} XP tuần này</span>` : ''}
+                <span class="auth-hero-pill">🔥 Chuỗi ${state.streak.count || 0} ngày</span>
+              </div>
+              <h2 style="margin:0.2rem 0 0;font-size:1.38rem;color:#fff;">Chào ${greetingName} — Hôm nay bứt phá cả 3 trụ cột!</h2>
+              <p class="text-xs" style="opacity:0.9;margin:0;">Tiếng Anh A0→8.0+ (24 chương) · Lập trình Nhúng A→B (70 bài) · Thiết kế Mạch PCB (12 cấp 2–8L)</p>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm" data-goto="academy" style="background:#fff;color:#312e81;font-weight:700;">🎓 Bài tập · Lab · Capstone</button>
+              <button type="button" class="btn btn-sm" data-goto="leaderboard" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);font-weight:700;">🏆 BXH XP Tuần</button>
+              <button type="button" class="btn btn-sm" id="dash-theme-btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);">🎨 5 Chủ đề màu</button>
+              ${!cloudUser ? `<button type="button" class="btn btn-sm" id="dash-auth-btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;border:none;font-weight:700;">🔐 Đăng nhập / Đăng ký</button>` : ''}
+            </div>
+          </section>
+
           <!-- TẦNG 1: 3 KHÔNG GIAN ĐỘC LẬP & GỌN GÀNG -->
           <section class="ws-portal-grid-3" aria-label="3 Không gian học tập độc lập">
             <!-- KHÔNG GIAN 1: TIẾNG ANH A0 → 8.0+ -->
@@ -407,6 +432,10 @@ window.LexiApp.views = window.LexiApp.views || {};
       container.querySelectorAll('[data-open-stage]').forEach((btn) => {
         btn.addEventListener('click', () => window.LexiApp.navigate('roadmap', { stageId: Number(btn.getAttribute('data-open-stage')) }));
       });
+      const dashThemeBtn = container.querySelector('#dash-theme-btn');
+      if (dashThemeBtn) dashThemeBtn.addEventListener('click', () => { if (window.LexiApp.fx) window.LexiApp.fx.openThemePicker(); });
+      const dashAuthBtn = container.querySelector('#dash-auth-btn');
+      if (dashAuthBtn) dashAuthBtn.addEventListener('click', () => { if (window.LexiApp.authUI) window.LexiApp.authUI.open('login'); });
       const placementBtn = container.querySelector('#dash-placement-btn');
       if (placementBtn) placementBtn.addEventListener('click', () => window.LexiApp.navigate('tests', { launchTestId: 'test-placement' }));
       const recBtn = container.querySelector('#dash-rec-btn');

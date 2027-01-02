@@ -3,6 +3,8 @@ window.LexiApp = window.LexiApp || {};
 (function () {
   const ROUTE_TITLES = {
     dashboard: 'Tổng quan học tập',
+    academy: 'Học viện 3 Trụ cột · Bài tập · Lab · Capstone & LMS',
+    leaderboard: 'Bảng xếp hạng XP tuần & Thành tựu',
     roadmap: 'Lộ trình 6 Phase (A0 → IELTS 8.0+)',
     embedded: 'Kỹ thuật Nhúng (Cơ bản → Nâng cao · A → B)',
     grammar: 'Ngữ pháp',
@@ -438,12 +440,54 @@ window.LexiApp = window.LexiApp || {};
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  window.LexiApp.ui = { toast, openModal, closeModal, applyTheme, syncChrome, setWorkspace, setEmbeddedActiveTab, setFocusMode };
+  function syncAuthChrome(cloudSnap) {
+    const btn = document.getElementById('auth-topbar-btn');
+    const footerDot = document.getElementById('sidebar-sync-dot');
+    const footerText = document.getElementById('sidebar-sync-text');
+    const user = cloudSnap && cloudSnap.user;
+    const status = (cloudSnap && cloudSnap.syncStatus) || 'offline';
+
+    if (btn) {
+      if (user) {
+        const initial = (user.displayName || 'H').trim().charAt(0).toUpperCase();
+        const lv = cloudSnap.stats && cloudSnap.stats.level ? ` · Lv.${cloudSnap.stats.level}` : '';
+        btn.classList.remove('guest');
+        btn.innerHTML = `
+          <span class="auth-avatar-circle" style="background:${esc(user.avatarColor || '#4f46e5')};">
+            ${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" />` : esc(initial)}
+          </span>
+          <span class="auth-topbar-name">${esc(user.displayName)}${esc(lv)}</span>
+          <span class="sync-dot ${esc(status)}" title="${status === 'synced' ? 'Đã đồng bộ' : status === 'syncing' ? 'Đang đồng bộ' : 'Cục bộ'}"></span>
+        `;
+      } else {
+        btn.classList.add('guest');
+        btn.innerHTML = `<span>🔐 Đăng nhập</span>`;
+      }
+    }
+
+    if (footerDot) {
+      footerDot.className = `sync-dot ${user ? status : 'offline'}`;
+    }
+    if (footerText) {
+      if (!user) footerText.textContent = 'Đăng nhập để đồng bộ & BXH';
+      else if (status === 'syncing') footerText.textContent = 'Đang đồng bộ tiến độ...';
+      else if (status === 'synced') footerText.textContent = 'Đã đồng bộ tài khoản';
+      else footerText.textContent = 'Đang lưu cục bộ (Offline)';
+    }
+  }
+
+  window.LexiApp.ui = {
+    toast, openModal, closeModal, applyTheme, syncChrome, setWorkspace, setEmbeddedActiveTab, setFocusMode,
+    openAuth: (m) => window.LexiApp.authUI && window.LexiApp.authUI.open(m)
+  };
   window.LexiApp.navigate = navigate;
 
   function init() {
     const store = window.LexiApp.store;
     applyTheme(store.getProfile().theme);
+    if (window.LexiApp.fx && store.getProfile().themePreset) {
+      window.LexiApp.fx.applyThemePreset(store.getProfile().themePreset, false);
+    }
     try {
       const savedWs = localStorage.getItem('lexipath_workspace_v1');
       setWorkspace(savedWs === 'pcb' ? 'pcb' : (savedWs === 'embedded' ? 'embedded' : 'english'), { navigateIfNeeded: false });
@@ -454,6 +498,20 @@ window.LexiApp = window.LexiApp || {};
     }
     store.ensureDailyPack();
     store.subscribe(syncChrome);
+
+    if (window.LexiApp.cloud && window.LexiApp.cloud.subscribe) {
+      let prevUid = null;
+      window.LexiApp.cloud.subscribe((snap) => {
+        syncAuthChrome(snap);
+        const uid = snap && snap.user ? snap.user.uid : null;
+        if (uid !== prevUid) {
+          prevUid = uid;
+          if (currentRoute === 'leaderboard' || currentRoute === 'dashboard') {
+            navigate(currentRoute);
+          }
+        }
+      });
+    }
 
     document.querySelectorAll('[data-ws]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -467,6 +525,20 @@ window.LexiApp = window.LexiApp || {};
         const next = !document.documentElement.classList.contains('focus-reading-mode');
         setFocusMode(next);
         toast(next ? 'Đã bật Chế độ Đọc tập trung (74ch)' : 'Đã tắt Chế độ Đọc tập trung');
+      });
+    }
+
+    const themeStudioBtn = document.getElementById('theme-studio-btn');
+    if (themeStudioBtn) {
+      themeStudioBtn.addEventListener('click', () => {
+        if (window.LexiApp.fx) window.LexiApp.fx.openThemePicker();
+      });
+    }
+
+    const authTopbarBtn = document.getElementById('auth-topbar-btn');
+    if (authTopbarBtn) {
+      authTopbarBtn.addEventListener('click', () => {
+        if (window.LexiApp.authUI) window.LexiApp.authUI.open('login');
       });
     }
 
