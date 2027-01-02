@@ -66,7 +66,7 @@ jobs:
 
   build-ios-ipa:
     name: Build ARM64 iOS IPA
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
