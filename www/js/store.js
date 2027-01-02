@@ -123,6 +123,7 @@ window.LexiApp = window.LexiApp || {};
         exerciseAttempts: {},
         labChecks: {},
         projectMilestones: {},
+        bandVocabDone: {},
         history: []
       }
     };
@@ -156,7 +157,7 @@ window.LexiApp = window.LexiApp || {};
         !Array.isArray(oVal)
       ) {
         // Do not recursively merge dictionary maps (completedChapters, srs, mistakes, skill maps, embedded maps, lms maps)
-        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone', 'bookmarks', 'exerciseAttempts', 'labChecks', 'projectMilestones'].includes(key)) {
+        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone', 'bookmarks', 'exerciseAttempts', 'labChecks', 'projectMilestones', 'bandVocabDone'].includes(key)) {
           out[key] = { ...oVal };
         } else {
           out[key] = deepMerge(bVal, oVal);
@@ -1309,6 +1310,27 @@ window.LexiApp = window.LexiApp || {};
     };
   }
 
+  function getBandVocabDone() {
+    const lms = getLmsState();
+    if (!lms.bandVocabDone || typeof lms.bandVocabDone !== 'object') lms.bandVocabDone = {};
+    return lms.bandVocabDone;
+  }
+
+  function markBandVocabDone(itemId, mode, label) {
+    if (!itemId) return;
+    const map = getBandVocabDone();
+    const prev = map[itemId] || {};
+    map[itemId] = { ...prev, [mode || 'learn']: true, updatedAt: new Date().toISOString() };
+    touchStreak();
+    pushLmsHistory({
+      academy: 'english',
+      title: label ? `Band Vocab (${mode}): ${label}` : `Band Vocab (${mode}): ${itemId}`,
+      kind: mode === 'dictation' ? 'Nghe điền câu' : mode === 'cloze' ? 'Điền từ vào câu' : 'Từ vựng Band',
+      score: 100
+    });
+    save();
+  }
+
   function resetAllData() {
     state = defaultState();
     ensureDailyPack();
@@ -1393,6 +1415,8 @@ window.LexiApp = window.LexiApp || {};
     toggleLabCheck,
     toggleProjectMilestone,
     getLmsCompetencySummary,
+    getBandVocabDone,
+    markBandVocabDone,
     resetAllData,
     touchStreak
   };

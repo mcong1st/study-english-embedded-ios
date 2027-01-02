@@ -184,7 +184,7 @@ window.LexiApp.views = window.LexiApp.views || {};
 
     const store = window.LexiApp.store;
     const practiceState={index:params?.reading?1:0,score:0,step:0,answers:[]};
-    let activeTab = (params && params.tab) || 'today';
+    let activeTab = (params && params.tab) || (params && (params.series || params.path || params.search) ? 'bank' : 'band-studio');
     let cardIdx = 0;
     let flipped = false;
     const units=window.LexiApp.bandSeries;
@@ -589,11 +589,12 @@ window.LexiApp.views = window.LexiApp.views || {};
           </div>
 
           <div class="tabs" role="tablist" aria-label="Chế độ học từ vựng">
-            <button type="button" role="tab" class="tab-btn ${activeTab === 'real' ? 'active' : ''}" data-dv-tab="real">Giao tiếp &amp; Đọc tài liệu</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'band-studio' ? 'active' : ''}" data-dv-tab="band-studio">🎯 Lộ trình Band A0→8.5</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'today' ? 'active' : ''}" data-dv-tab="today">Học hôm nay (${dailyWords.length})</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'srs' ? 'active' : ''}" data-dv-tab="srs">Ôn tập SRS (${dueWords.length})</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'quiz' ? 'active' : ''}" data-dv-tab="quiz">Kiểm tra (4 chế độ)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'bank' ? 'active' : ''}" data-dv-tab="bank">Kho từ &amp; Từ khó (${totalBank})</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'real' ? 'active' : ''}" data-dv-tab="real">Giao tiếp &amp; Đọc tài liệu</button>
             ${customDeck.length ? `<button type="button" role="tab" class="tab-btn ${activeTab === 'custom-deck' ? 'active' : ''}" data-dv-tab="custom-deck">Đang luyện (${customDeck.length})</button>` : ''}
           </div>
 
@@ -632,7 +633,9 @@ window.LexiApp.views = window.LexiApp.views || {};
       });
 
       const panel = container.querySelector('#dv-panel');
-      if (activeTab === 'real') {
+      if (activeTab === 'band-studio' && window.LexiApp.components.ieltsBandVocabStudio) {
+        window.LexiApp.components.ieltsBandVocabStudio.render(panel, params || {});
+      } else if (activeTab === 'real') {
         window.LexiApp.components.realEnglish(panel,practiceState);
       } else if (activeTab === 'today') {
         paintDeck(panel, dailyWords, false);

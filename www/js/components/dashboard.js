@@ -198,6 +198,7 @@ window.LexiApp.views = window.LexiApp.views || {};
               </div>
               <div class="ws-portal-actions">
                 <button type="button" class="btn btn-sm btn-primary" data-goto="roadmap">📘 Lộ trình A0→8.0 →</button>
+                <button type="button" class="btn btn-sm" data-goto="daily-vocab">🎯 Từ vựng &amp; Nghe điền A0→8.5</button>
                 <button type="button" class="btn btn-sm" data-open-skill="ielts8">🪜 Thang 5 Nấc</button>
                 <button type="button" class="btn btn-sm btn-ghost" data-goto="grammar">✍ Ngữ pháp</button>
               </div>

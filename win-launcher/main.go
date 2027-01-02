@@ -21,7 +21,7 @@ var embeddedFiles embed.FS
 const (
 	preferredAddr = "127.0.0.1:18426"
 	pingPath      = "/__study_en_emb_ping"
-	pingBody      = "study-en-emb-v33"
+	pingBody      = "study-en-emb-v34"
 )
 
 func init() {

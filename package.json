@@ -1,6 +1,6 @@
 {
   "name": "study-english-embedded-ios",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "description": "Offline iOS WKWebView App (Study English A0->IELTS + Embedded Systems A->B)",
   "scripts": {

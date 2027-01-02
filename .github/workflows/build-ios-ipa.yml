@@ -1,4 +1,4 @@
-name: Build & Release v1.0.33 (IPA + Windows EXE + Web ZIP)
+name: Build & Release v1.0.34 (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
             cd ios/App && pod install --repo-update
           fi
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.33)
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.34)
         run: |
           ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
           ls -la "$ICON_DIR"
@@ -96,8 +96,8 @@ jobs:
             cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
           fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.33'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '33'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.34'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '34'" ios/App/App/Info.plist || true
 
       - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
         run: |
@@ -137,7 +137,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v1.0.33
+    name: Publish GitHub Release v1.0.34
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -157,23 +157,23 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v1.0.33 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v1.0.34 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.33"
+          TAG="v1.0.34"
           NOTES=$(cat <<'EOF'
-          ## Study EN·EMB·PCB v1.0.33 — Complete Professional 3-Academy Platform (Aurora Gradient UI · Auth · BXH XP Tuần · 7-Type Exercises · 12 Labs · Capstone · LMS)
+          ## Study EN·EMB·PCB v1.0.34 — IELTS Daily Vocab · Sentence Cloze · Listening Dictation Studio (A0 → Band 8.5)
 
-          ### Điểm mới nổi bật ở bản v1.0.33
-          1. **Giao diện Aurora Gradient hiện đại & 🎨 Theme Studio 5 Chủ đề:** *Aurora Gradient*, *Cyber Neon*, *Sunset Vibrant*, *Ocean Glass*, *Academic Clean*, Glassmorphism mượt mà, Confetti ăn mừng, tối ưu iPhone 390px không tràn ngang.
-          2. **Tài khoản, Đồng bộ Cloud & 🏆 Bảng xếp hạng XP Tuần:** Đăng nhập Google 1-click & Email/Mật khẩu, tự động đồng bộ đa thiết bị, Bảng xếp hạng XP tuần + 12 Huy hiệu thành tựu kết nối trực tiếp Cloud API (`https://study-en-emb-761038236584.asia-southeast1.run.app`) và vẫn học mượt **100% Offline** khi mất mạng!
-          3. **Học viện 3 Trụ cột chuẩn hóa (`🎓 Học viện · Lab · Capstone · LMS`):**
-             - **Bản đồ Kiến thức:** IELTS 6 Giai đoạn (`A0 → 8.0+`, 24 chương), **Embedded Systems 30 Chuyên đề**, **Electronics & PCB Design 28 Chuyên đề**, cùng **3 bài mẫu chuyên sâu 9 câu hỏi sư phạm**.
-             - **Bộ máy Bài tập Đa dạng (7 loại · 6 mức độ thích ứng):** Tự tính toán kỹ thuật (công thức + sai số ±%), dự đoán `sizeof` Alignment, tìm bug `BSRR`/`volatile`/FreeRTOS Mutex, chẩn đoán mạch/PCB/CAN/EMC, ghép cặp DFM/Grammar, IELTS TFNG + Paraphrase Map & tự chấm 4 tiêu chí Writing.
-             - **12 Phòng Lab Thực hành đủ 11 mục** (6 Embedded + 6 Electronics/PCB có checklist nghiệm thu).
-             - **4 Cấp Dự án Kỹ thuật & Capstone:** *Digital Dashboard & Embedded Safety System* (`STM32F103` + `STM32F407` · CAN 500 kbps · BLE · TFT · VL53L0X · MPU6050 · Motor PID · 4-Layer PCB) có sơ đồ khối SVG & 16 hạng mục kỹ thuật.
-             - **LMS Cá nhân:** Ghi chú CRUD, Dấu trang, Lịch sử đánh giá & chẩn đoán chủ đề yếu.
+          ### Điểm mới nổi bật ở bản v1.0.34
+          1. **Lộ trình Từ vựng · Điền câu · Nghe điền chia rõ 6 Band (`A0–3.5` → `4.0–5.0` → `5.5–6.5` → `7.0–7.5` → `8.0` → `8.5 C2`):**
+             - **84 từ vựng trọng tâm có ngữ cảnh IELTS thật** (tích hợp thẳng vào kho **3.959 từ** + Leitner 5 hộp + SRS).
+             - Thanh chọn 6 Band trực quan có tiến độ hoàn thành riêng từng Band, mục tiêu CEFR và lộ trình 3 bước hằng ngày.
+          2. **3 Chế độ luyện tập liên hoàn ngay trên từng Band:**
+             - **📚 Học từ mới & Phát âm:** IPA chuẩn, giọng UK/US (`0.95×` & chậm `0.72×`), câu ngữ cảnh thật, Collocations ăn điểm, từ nâng cấp Band cao & mẹo tránh lỗi.
+             - **✍ Điền từ vào câu (Sentence Cloze):** Che từ trong câu thật (hỗ trợ cả dạng chia thì/số nhiều), gợi ý chữ đầu, nghe câu hỗ trợ. **Trả lời sai hoặc bấm Xem đáp án:** hiện ngay đáp án đúng + IPA + câu đầy đủ tô nổi bật + nghĩa + tự lưu vào **Sổ tay lỗi sai**.
+             - **🎧 Nghe điền câu (Listening Cloze & Full Dictation):** Chuyển linh hoạt giữa *Nghe điền từ* (`A0→6.5`) và *Nghe chép nguyên câu* (`6.5→8.5`) kèm bộ chấm **so sánh từng từ (Word-by-Word LCS Diff)** chỉ rõ từ đúng (xanh), từ thiếu/sai (đỏ) và từ dư (gạch ngang).
+          3. **Giữ trọn hệ sinh thái v1.0.33:** 3 Học viện (IELTS · Embedded 30 chuyên đề · PCB 28 chuyên đề), 7-Type Exercise Engine, 12 Practical Labs, Capstone Digital Dashboard & Embedded Safety System, Aurora Gradient UI 5 chủ đề, Đồng bộ Cloud & BXH XP tuần.
 
           ### Trọn bộ 3 file Offline (có hỗ trợ đồng bộ Cloud khi có mạng)
           - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
@@ -187,12 +187,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study EN·EMB·PCB v33 (3-Academy LMS · Aurora UI · BXH XP · 12 Labs · Capstone · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study EN·EMB·PCB v34 (IELTS Vocab & Listening Cloze A0→8.5 · 3-Academy LMS · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study EN·EMB·PCB v33 (3-Academy LMS · Aurora UI · BXH XP · 12 Labs · Capstone · IPA · EXE · ZIP)" \
+              --title "Study EN·EMB·PCB v34 (IELTS Vocab & Listening Cloze A0→8.5 · 3-Academy LMS · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi
