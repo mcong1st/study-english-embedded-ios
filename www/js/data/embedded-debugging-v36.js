@@ -333,6 +333,74 @@ window.LexiApp = window.LexiApp || {};
     }
   ];
 
+  const DEBUG_MASTERY = {
+    'dbg-01-uart-rx': {
+      possibleCauses: ['Chưa bật NVIC IRQ cho USARTx (bit ISER = 0) hoặc chưa gọi HAL_UART_Receive_IT()', 'Cờ Overrun Error (ORE) kẹt không được xóa khiến HAL ngắt nhận vĩnh viễn', 'Sai tốc độ Baud hoặc sai dây TX-RX / thiếu mass chung GND'],
+      prevention: ['Luôn dùng DMA Circular + UART IDLE Line Interrupt cho luồng nhận thực tế thay vì ngắt từng 1 byte.', 'Bắt buộc cài đặt HAL_UART_ErrorCallback() để xóa ORE/FE/NE và khởi động lại nhận.', 'Kiểm tra USART_BRR bằng máy tính UART Baud & đo Logic Analyzer khi bring-up.'],
+      relatedCalc: 'uart-baud', relatedLessons: ['e2-l6', 'e2-l7']
+    },
+    'dbg-02-i2c-nack': {
+      possibleCauses: ['Truyền địa chỉ 7-bit chưa dịch trái 1 bit (0x68 thay vì 0x68 << 1) trong STM32 HAL', 'Thiếu điện trở pull-up 2.2–4.7 kΩ hoặc chân GPIO cấu hình nhầm sang Push-Pull', 'Chân AD0 của cảm biến kéo ngược mức làm đổi địa chỉ (0x68 ↔ 0x69) hoặc cảm biến chưa có nguồn 3.3V'],
+      prevention: ['Định nghĩa hằng số rõ ràng: #define MPU6050_ADDR_7BIT 0x68U và luôn truyền (MPU6050_ADDR_7BIT << 1).', 'Chạy hàm I2C Bus Scanner (0x08..0x77) lúc bring-up để kiểm chứng mọi địa chỉ trên bus.', 'Luôn đặt điện trở pull-up ngoài 2.2–4.7 kΩ thay vì phụ thuộc pull-up nội ~40 kΩ yếu của MCU.'],
+      relatedCalc: 'rc-filter', relatedLessons: ['e2-l8', 'pcb-l7']
+    },
+    'dbg-03-spi-mode': {
+      possibleCauses: ['Lệch CPOL/CPHA giữa Master và Slave Timing Diagram (Mode 0 vs Mode 1/3)', 'Tần số SCK vượt quá giới hạn tối đa của cảm biến hoặc suy hao trên dây jumper dài', 'Kéo chân CS lên HIGH quá sớm trước khi thanh ghi dịch TX hoàn tất (cờ BSY = 1)'],
+      prevention: ['Đối chiếu cạnh lấy mẫu MISO trực tiếp trên biểu đồ thời gian (Timing Diagram) datasheet trước khi code.', 'Chờ cờ BSY = 0 sau khi gửi byte cuối trước khi nhả CS lên HIGH.', 'Đặt điện trở nối tiếp 22–33 Ω ở chân SCK/MOSI để giảm overshoot ringing trên PCB.'],
+      relatedCalc: 'rc-filter', relatedLessons: ['e2-l9', 'pcb-l7']
+    },
+    'dbg-04-can-busoff': {
+      possibleCauses: ['Thiếu điện trở đầu cuối 120 Ω ở hai đầu bus (đo tắt nguồn không ra ~60 Ω)', 'Lệch Bitrate hoặc Sample Point giữa hai MCU có APB1 clock khác nhau (ví dụ F103 36 MHz vs F407 42 MHz)', 'Nối ngược CANH–CANL, thiếu GND tham chiếu hoặc bật sai chế độ Normal vs Loopback'],
+      prevention: ['Luôn đo điện trở CANH–CANL khi tắt nguồn đạt ~60 Ω trước khi cấp điện test CAN.', 'Dùng máy tính CAN Bit Timing để đảm bảo Sample Point tất cả node nằm trong 75%–87.5%.', 'Bật ABOM (Automatic Bus-Off Management) và theo dõi thanh ghi TEC/REC trong telemetry.'],
+      relatedCalc: 'can-bit-timing', relatedLessons: ['e2-l10', 'pcb-l10']
+    },
+    'dbg-05-dma-silent': {
+      possibleCauses: ['Quên bật DMA Memory Increment (MINC = 0) khiến mọi mẫu ghi đè vào phần tử [0]', 'Bật nhầm Peripheral Increment (PINC = 1) làm DMA đọc lệch khỏi thanh ghi ADC_DR', 'Sai kích thước truyền PSIZE/MSIZE (8-bit vs 16-bit) hoặc chưa bật chế độ Scan/DMA Continuous Request trên ADC'],
+      prevention: ['Tạo bảng checklist cấu hình DMA: PINC=0, MINC=1, PSIZE=MSIZE=HalfWord cho ADC 12-bit.', 'Trên Cortex-M7 bật D-Cache, luôn đặt buffer DMA vào vùng non-cacheable MPU hoặc gọi SCB_InvalidateDCache_by_Addr().'],
+      relatedCalc: 'adc-resolution', relatedLessons: ['e2-l5', 'e2-l15']
+    },
+    'dbg-06-timer-2x': {
+      possibleCauses: ['Quên quy tắc nhân đôi clock Timer STM32 (f_TIM = 2 × PCLK khi APB prescaler ≠ 1)', 'Quên trừ 1 khi nạp PSC và ARR (ghi 1000 thay vì 999 gây sai số nhỏ)', 'Cấu hình nhầm Center-Aligned Mode làm tần số PWM giảm đi một nửa'],
+      prevention: ['Luôn kiểm tra ô "APB1/APB2 Timer Clocks" trong Clock Tree RM0090 trước khi tính PSC/ARR.', 'Viết hàm helper tính PSC/ARR từ tần số đo thực HAL_RCC_GetPCLKxFreq() kèm kiểm tra bit PPREx.', 'Đo kiểm thực tế bằng máy hiện sóng hoặc Logic Analyzer ở bước bring-up đầu tiên.'],
+      relatedCalc: 'stm32-timer', relatedLessons: ['e2-l2', 'e2-l4']
+    },
+    'dbg-07-isr-volatile': {
+      possibleCauses: ['Biến cờ chia sẻ giữa ISR và main() thiếu từ khóa volatile nên compiler -O2 cache vào thanh ghi', 'Quên xóa cờ Pending Interrupt trong ISR làm CPU kẹt vĩnh viễn trong ngắt', 'Mức ưu tiên ngắt sai khiến ngắt bị che bởi một ISR khác đang chạy lâu'],
+      prevention: ['Mọi biến chia sẻ giữa ISR và thread bắt buộc dùng volatile (hoặc tốt hơn: dùng RTOS Queue/TaskNotify/SemaphoreFromISR).', 'Luôn chạy kiểm thử toàn bộ firmware ở cả hai profile Debug (-O0) và Release (-O2/-Os).'],
+      relatedCalc: 'stm32-timer', relatedLessons: ['e1-l10', 'e2-l7', 'e2-l13']
+    },
+    'dbg-08-buffer-overflow': {
+      possibleCauses: ['Dùng hàm C không kiểm tra độ dài (strcpy, sprintf, strcat, gets)', 'Sai phép tính chỉ số mảng hoặc quên chừa 1 byte cho ký tự kết thúc chuỗi NUL (\\0)', 'Thiếu kiểm tra trường Length của gói tin nhận từ UART/BLE/CAN trước khi memcpy'],
+      prevention: ['Cấm tuyệt đối strcpy/sprintf/gets trong tiêu chuẩn code (bật cảnh báo compiler & static analyzer).', 'Luôn truyền kích thước buffer tối đa vào mọi hàm parser (snprintf, memcpy có kiểm tra len < sizeof(buf)).', 'Bổ sung unit test biên (gửi chuỗi rỗng, đúng ngưỡng, và vượt 2× kích thước buffer).'],
+      relatedCalc: 'uart-baud', relatedLessons: ['e1-l6', 'e2-l6', 'e4-l6']
+    },
+    'dbg-09-hardfault': {
+      possibleCauses: ['Ép kiểu con trỏ địa chỉ lẻ sang uint32_t*/uint64_t* gây Unaligned Access Fault', 'Giải tham chiếu con trỏ NULL / con trỏ hàm rác hoặc chia cho 0 khi bật DIV_0_TRP', 'Tràn ngăn xếp Stack (MSP/PSP) ghi đè vùng ngoài SRAM gây BusFault leo thang lên HardFault'],
+      prevention: ['Dùng memcpy(&val, &buf[offset], sizeof(val)) hoặc ghép byte tường minh thay vì ép kiểu con trỏ raw buffer.', 'Bật sẵn HardFault Handler in ra SCB->CFSR, HFSR, BFAR, MMFAR và Stacked PC/LR để truy vết đúng dòng lệnh trong 10 giây.', 'Kiểm tra NULL trước mọi lần giải tham chiếu con trỏ đầu vào.'],
+      relatedCalc: 'ohms-law', relatedLessons: ['e1-l9', 'e2-l1', 'e5-l5']
+    },
+    'dbg-10-rtos-stack': {
+      possibleCauses: ['Cấp phát mảng cục bộ lớn (char buf[256]) trên stack Task nhỏ (128 words = 512 bytes)', 'Gọi printf/snprintf hỗ trợ float (newlib chuẩn tiêu tốn 600–1200 bytes stack)', 'Đệ quy sâu hoặc chuỗi gọi hàm lồng nhau nhiều tầng trong Task'],
+      prevention: ['Luôn bật configCHECK_FOR_STACK_OVERFLOW = 2 trong FreeRTOSConfig.h suốt quá trình phát triển.', 'Tránh cấp phát mảng lớn trên stack Task; dùng số nguyên cố định (fixed-point) hoặc nano-printf.', 'Định kỳ đọc uxTaskGetStackHighWaterMark() giữ dư tối thiểu ≥ 25% stack trên mọi Task.'],
+      relatedCalc: 'stm32-timer', relatedLessons: ['e4-l2', 'e4-l5', 'e4-l7']
+    },
+    'dbg-11-race-condition': {
+      possibleCauses: ['Đọc-ghi biến 64-bit hoặc struct nhiều trường giữa ISR và Task không có bảo vệ nguyên tử (Torn Read)', 'Lầm tưởng từ khóa volatile tạo được tính nguyên tử trên CPU 32-bit', 'Thao tác read-modify-write (x |= mask) trên biến dùng chung bị ngắt cắt ngang'],
+      prevention: ['Dùng vùng găng siêu ngắn (critical section 3–4 lệnh) hoặc vòng lặp kiểm tra High1 == High2 khi đọc 64-bit trên MCU 32-bit.', 'Dùng thanh ghi BSRR (atomic) cho GPIO và dùng FreeRTOS Queue/Mutex cho tài nguyên chia sẻ.', 'Kiểm tra mọi biến toàn cục có dấu hiệu đọc/ghi từ nhiều ngữ cảnh khi code review.'],
+      relatedCalc: 'stm32-timer', relatedLessons: ['e2-l13', 'e4-l3', 'e4-l8']
+    },
+    'dbg-12-watchdog-reset': {
+      possibleCauses: ['Hàm gọi ngoại vi truyền HAL_MAX_DELAY gây treo vĩnh viễn khi cảm biến I2C/SPI bị nhiễu bus', 'Một Task ưu tiên cao chiếm 100% CPU khiến Task thấp hơn bị bỏ đói không kịp điểm danh watchdog', 'Nguồn sụt áp tức thời (motor stall) gây Brown-Out Reset nhầm với Watchdog nếu không đọc RCC->CSR'],
+      prevention: ['Cấm tuyệt đối HAL_MAX_DELAY trong firmware sản phẩm; mọi giao tiếp ngoại vi phải có timeout hữu hạn (10–50 ms).', 'Cài đặt quy trình I2C Bus Clear (9 xung SCL + STOP) và đếm lỗi truyền thông để đưa hệ thống về Safe State.', 'Ghi log cờ RCC->CSR lúc khởi động để phân biệt rõ POR, BOR, IWDGRST và SFTRST.'],
+      relatedCalc: 'voltage-drop', relatedLessons: ['e2-l8', 'e5-l3', 'e5-l6']
+    }
+  };
+
+  CASES.forEach((c) => {
+    const m = DEBUG_MASTERY[c.id];
+    if (m) Object.assign(c, m);
+  });
+
   window.LexiApp.EMBEDDED_DEBUGGING_CASES = {
     cases: CASES
   };

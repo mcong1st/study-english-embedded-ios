@@ -453,15 +453,34 @@ if ((bits & (BIT_SAFETY | BIT_SENSOR | BIT_DISPLAY)) == (BIT_SAFETY | BIT_SENSOR
       id: 'proj-l4-capstone',
       level: 'LEVEL 4 — PROFESSIONAL CAPSTONE',
       badge: '🏆 DỰ ÁN TỔNG HỢP CAPSTONE',
-      title: 'DIGITAL DASHBOARD & EMBEDDED SAFETY SYSTEM (STM32F103 + STM32F407 · CAN · BLE · TFT · VL53L0X · MPU6050 · Motor · 4-Layer PCB)',
+      title: 'DIGITAL DASHBOARD & EMBEDDED SAFETY SYSTEM (STM32F103C8T6 + STM32F407VET6 · CAN 500k · VL53L0X · JDY-23A BLE · SPI TFT · TB6612FNG · 2S LiPo)',
       isCapstone: true,
-      problem: 'Xây dựng hoàn chỉnh một hệ thống Điều khiển An toàn & Bảng đồng hồ Số (Digital Dashboard & Embedded Safety System) mô phỏng kiến trúc xe điện/robot tự hành thực tế: tách biệt nút Điều khiển An toàn thời gian thực (Safety/Actuator Node) và nút Hiển thị/Kết nối (Dashboard/HMI Node) nối qua mạng CAN Bus 500 kbps có giám sát Watchdog và trạng thái Fail-Safe.',
+      problem: 'Xây dựng hệ thống Điều khiển An toàn & Bảng đồng hồ Số tích hợp Embedded + PCB + Engineering English (cấu hình phần cứng tham chiếu — cần tự kiểm chứng datasheet, đo tải thực tế trước khi gia công/vận hành): Node A (STM32F103C8T6) phụ trách thu thập cảm biến VL53L0X & MPU6050, điều khiển động cơ qua TB6612FNG và khóa an toàn cứng/mềm; Node B (STM32F407VET6) hiển thị SPI TFT thời gian thực và nhận/gửi chẩn đoán qua module JDY-23A BLE, liên kết qua CAN Bus 500 kbit/s trên nguồn pin 2S LiPo (6.0–8.4 V).',
+      learningObjectives: [
+        'Thiết kế và biện luận kiến trúc 2 nút phân tán (Safety Node STM32F103C8T6 vs HMI Node STM32F407VET6) liên lạc qua CAN 500 kbit/s.',
+        'Tính chính xác bộ tham số CAN Bit Timing cho 2 xung nhịp khác nhau (36 MHz vs 42 MHz) để khớp tuyệt đối 500.00 kbit/s.',
+        'Tính toán quỹ nguồn 2S LiPo (6.0–8.4 V), sụt áp khởi động động cơ TB6612FNG và ngưỡng bảo vệ UVLO chống hỏng cell pin.',
+        'Tích hợp chuỗi VL53L0X (XSHUT), JDY-23A BLE (TLV + CRC-16), SPI+DMA TFT và cơ chế Fail-Safe ngắt động cơ trong < 20 ms.'
+      ],
+      prerequisiteLessons: ['e2-l6', 'e2-l8', 'e2-l9', 'e2-l10', 'e4-l2', 'e5-l6', 'pcb-l6', 'pcb-l11', 'pcb-l12'],
+      relatedCalcs: ['can-bit-timing', 'buck-converter', 'stm32-timer', 'rc-filter', 'pcb-trace-width'],
+      relatedDebug: ['dbg-04-can-busoff', 'dbg-02-i2c-nack', 'dbg-03-spi-mode', 'dbg-12-watchdog-reset'],
       specs: [
-        'Kiến trúc 2 MCU độc lập: Node A (STM32F103C8T6 — Real-time Sensor & Motor Safety Controller) ↔ CAN 500 kbps (ISO 11898-2) ↔ Node B (STM32F407VGT6 — Digital Dashboard TFT + BLE Telemetry + Blackbox Logger).',
-        'Cảm biến an toàn: VL53L0X (Time-of-Flight đo khoảng cách vật cản 30–1200 mm qua I2C) + MPU6050 (IMU 6 trục phát hiện nghiêng/va chạm đột ngột qua I2C + EXTI).',
-        'Cơ cấu chấp hành: Động cơ DC + Encoder + H-Bridge 12–24V có đo dòng Shunt Kelvin & phanh khẩn cấp (E-Stop cứng + mềm < 20 ms).',
-        'Giao diện & Kết nối: Màn hình TFT 2.4"/2.8" SPI+DMA (≥ 30 FPS) hiển thị tốc độ, khoảng cách vật cản, góc nghiêng, trạng thái an toàn, dòng tải + BLE 5.0 đẩy thông số chẩn đoán sang điện thoại.',
-        'Nguồn đa tầng: Đầu vào 12V/24V có bảo vệ ngược cực + TVS → Buck 5V/3A (TPS54302) → 2 nhánh 3.3V sạch (Digital 3.3V & Analog/Sensor 3.3V qua lọc Ferrite).'
+        'Kiến trúc 2 MCU độc lập: Node A (STM32F103C8T6, 72 MHz, PCLK1 = 36 MHz — Sensor & Motor Safety Controller) ↔ CAN 500 kbit/s (ISO 11898-2) ↔ Node B (STM32F407VET6, 168 MHz, PCLK1 = 42 MHz — Digital Dashboard SPI TFT + JDY-23A BLE).',
+        'Cảm biến an toàn: VL53L0X (Time-of-Flight Laser I2C, địa chỉ mặc định 0x29, điều khiển chân XSHUT đổi địa chỉ khi dùng đa cảm biến) + MPU6050 (IMU I2C 0x68 phát hiện nghiêng/va chạm).',
+        'Động cơ & An toàn: Driver TB6612FNG (VM tối đa 15 V, I_avg 1.2 A / I_peak 3.2 A mỗi kênh, PWM 20 kHz, kéo cứng chân STBY xuống GND qua trở 10 kΩ để tự ngắt khi MCU Reset/HardFault).',
+        'Hiển thị & BLE: Màn hình SPI TFT (ILI9341/ST7789, SPI + DMA chờ cờ BSY trước khi nhả CS) + JDY-23A BLE (UART 3.3 V DMA + khung TLV/CRC-16, vùng Keep-Out đồng hoàn toàn dưới ăng-ten PCB).',
+        'Nguồn 2S LiPo (6.0–8.4 V, danh định 7.4 V): Bảo vệ ngược cực P-MOSFET + Cầu chì PTC + Bảo vệ thấp áp UVLO cắt tải ở 6.4 V (3.2 V/cell) → nhánh VM tách riêng có tụ Bulk 470 µF cho TB6612FNG; nhánh Logic đi qua Buck 5 V (hoặc 3.3 V trực tiếp hiệu suất > 90%) + LDO 3.3 V sạch lọc Ferrite cho MCU/VL53L0X.'
+      ],
+      engineeringDecisions: [
+        { q: '1. Tại sao dùng kiến trúc 2 Node (STM32F103 + STM32F407) thay vì 1 MCU?', a: 'Tách biệt miền An toàn thời gian thực (Safety/Motor Control trên Node A chạy Bare-Metal/LL tất định) khỏi miền Giao diện nặng (vẽ SPI TFT + xử lý BLE trên Node B chạy FreeRTOS). Nếu màn hình TFT hoặc kết nối BLE bị treo, Node A vẫn đọc VL53L0X và phanh động cơ độc lập trong < 20 ms.' },
+        { q: '2. Tại sao chọn CAN Bus 500 kbit/s thay vì UART/I2C giữa 2 bo?', a: 'Động cơ DC qua TB6612FNG sinh nhiễu chuyển mạch mạnh; CAN dùng tín hiệu vi sai xoắn đôi (CANH/CANL), có phân xử ưu tiên theo ID (khung E-Stop `0x080` luôn thắng đường truyền), CRC-15 phần cứng, ACK từng khung và cơ chế cô lập nút lỗi (Bus-Off) mà UART/I2C không có.' },
+        { q: '3. Tính toán CAN Bit Timing 500 kbit/s cho 2 xung nhịp khác nhau (F103 vs F407)?', a: 'STM32F103 (`PCLK1 = 36 MHz`): `36M / 500k = 72` tick/bit → `Prescaler = 4, BS1 = 15, BS2 = 2` (18 TQ, Sample Point = `16/18 = 88.9%`) hoặc `Prescaler = 6, BS1 = 9, BS2 = 2` (12 TQ, SP = `83.3%`). STM32F407 (`PCLK1 = 42 MHz`): `42M / 500k = 84` tick/bit → `Prescaler = 6, BS1 = 11, BS2 = 2` (14 TQ, SP = `12/14 = 85.7%`). Cả 2 nút đạt CHÍNH XÁC `500.00 kbit/s` (sai số 0.00%).' },
+        { q: '4. Xử lý khởi tạo & xung đột địa chỉ VL53L0X như thế nào?', a: 'Mọi VL53L0X boot lên đều ở địa chỉ 7-bit `0x29` (lưu RAM). Nếu gắn 2 cảm biến trước/sau: giữ cả hai `XSHUT = LOW`, thả `XSHUT_1 = HIGH`, chờ `1.5 ms`, ghi địa chỉ mới `0x30` vào thanh ghi `0x8A`, rồi mới thả `XSHUT_2`. Firmware luôn kiểm tra `RangeStatus == 0` và bỏ qua giá trị rác `8190/8191 mm`.' },
+        { q: '5. Nhận và xác thực lệnh từ JDY-23A BLE an toàn ra sao?', a: 'Không dùng chuỗi text thô không checksum! Đóng khung `[0xAA][0x55][CMD][LEN][PAYLOAD][CRC16_L][CRC16_H]`, nhận qua UART Circular DMA + IDLE Interrupt, kiểm tra chiều dài & CRC-16 trước khi đẩy sang CAN, đồng thời áp dụng Deadman Timeout (mất gói giữ sống quá 1000 ms → tự giảm tốc về 0).' },
+        { q: '6. Bảo vệ điều khiển động cơ TB6612FNG trước mọi lỗi phần mềm/phần cứng?', a: 'TB6612FNG chỉ chịu `I_avg = 1.2 A / I_peak = 3.2 A` (chọn động cơ có dòng kẹt trục `I_stall` nằm trong giới hạn hoặc giới hạn Duty/Slew-rate); kéo chân `STBY` xuống GND qua `10 kΩ` để mặc định TẮT khi MCU reset; giới hạn gia tốc (ramp PWM) chống dòng đỉnh và cắt `STBY = LOW` ngay khi VL53L0X `< 200 mm` hoặc mất CAN Heartbeat `> 150 ms`.' },
+        { q: '7. Giới hạn nguồn pin 2S LiPo (6.0–8.4 V) ảnh hưởng hệ thống thế nào?', a: 'Khi động cơ tăng tốc đột ngột (inrush/stall 2–3 A), nội trở pin LiPo + dây dẫn làm điện áp VBAT sụt tức thời `0.5–1.5 V`. Nếu cấp thẳng LDO 5 V khi pin yếu còn 6.5 V, nguồn 5 V sẽ sập kéo theo reset STM32! Giải pháp: đặt tụ Bulk `470 µF/16V` sát TB6612FNG, dùng Buck hạ áp dải rộng (`4.5–18 V → 3.3 V`) tách đường nguồn số khỏi mạch lực, và bật ADC giám sát VBAT qua cầu phân áp `20k/10k` cắt tải dưới `6.4 V`.' },
+        { q: '8. Quy trình kiểm thử hệ thống hoàn chỉnh (Integration & Fault-Injection Testing)?', a: 'Kiểm thử theo 5 lớp: (1) Bring-up nguội + nguồn Lab giới hạn 100 mA; (2) Test độc lập từng khối (CAN Loopback → VL53L0X → TB6612FNG → SPI TFT → JDY-23A); (3) Tiêm lỗi rút dây CAN → xác nhận Node A cắt động cơ `< 150 ms`; (4) Tiêm lỗi che vật cản `< 200 mm` → xác nhận phanh `< 20 ms` & Dashboard cảnh báo đỏ; (5) Tiêm lỗi hạ áp nguồn Lab xuống `6.3 V` → xác nhận UVLO khóa an toàn.' }
       ],
       architectureSvg: `
         <svg viewBox="0 0 820 270" width="100%" style="max-width:820px;display:block;margin:0 auto;" role="img" aria-label="Kiến trúc hệ thống Capstone Digital Dashboard và Embedded Safety System">
@@ -473,66 +492,76 @@ if ((bits & (BIT_SAFETY | BIT_SENSOR | BIT_DISPLAY)) == (BIT_SAFETY | BIT_SENSOR
           <text x="135" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#0891b2">NODE A · SAFETY &amp; ACTUATOR</text>
           <rect x="28" y="48" width="214" height="46" rx="8" fill="url(#capGrad1)"/>
           <text x="135" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">STM32F103C8T6 (72 MHz)</text>
-          <text x="135" y="84" text-anchor="middle" font-size="10" fill="#e0f2fe">Bare-Metal / LL · Safety FSM · IWDG</text>
+          <text x="135" y="84" text-anchor="middle" font-size="10" fill="#e0f2fe">PCLK1 36MHz · Safety FSM · IWDG</text>
           <rect x="28" y="108" width="102" height="42" rx="6" fill="var(--bg-surface)" stroke="#0891b2"/>
           <text x="79" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">VL53L0X ToF</text>
-          <text x="79" y="140" text-anchor="middle" font-size="9" fill="#64748b">I2C · Khoảng cách</text>
+          <text x="79" y="140" text-anchor="middle" font-size="9" fill="#64748b">I2C 0x29 · XSHUT</text>
           <rect x="140" y="108" width="102" height="42" rx="6" fill="var(--bg-surface)" stroke="#0891b2"/>
           <text x="191" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">MPU6050 IMU</text>
-          <text x="191" y="140" text-anchor="middle" font-size="9" fill="#64748b">I2C · Nghiêng/Va chạm</text>
+          <text x="191" y="140" text-anchor="middle" font-size="9" fill="#64748b">I2C 0x68 · Tilt</text>
           <rect x="28" y="162" width="214" height="42" rx="6" fill="var(--bg-surface)" stroke="#f59e0b"/>
-          <text x="135" y="180" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">H-Bridge + Motor + Encoder + Shunt</text>
-          <text x="135" y="194" text-anchor="middle" font-size="9" fill="#64748b">PWM 20 kHz · PID · E-Stop cứng</text>
+          <text x="135" y="180" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">TB6612FNG + DC Motor + Encoder</text>
+          <text x="135" y="194" text-anchor="middle" font-size="9" fill="#64748b">PWM 20 kHz · STBY 10kΩ Pull-down</text>
           <rect x="28" y="214" width="214" height="30" rx="6" fill="rgba(239,68,68,0.14)" stroke="#ef4444"/>
-          <text x="135" y="233" text-anchor="middle" font-size="10" font-weight="700" fill="#ef4444">Hardware E-Stop &amp; Over-Current Latch</text>
+          <text x="135" y="233" text-anchor="middle" font-size="10" font-weight="700" fill="#ef4444">E-Stop + UVLO 6.4V + Timeout &lt;150ms</text>
 
           <rect x="290" y="92" width="240" height="72" rx="12" fill="rgba(79,70,229,0.10)" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 3"/>
-          <text x="410" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#4f46e5">CAN BUS 500 kbps (ISO 11898-2)</text>
+          <text x="410" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#4f46e5">CAN BUS 500 kbit/s (ISO 11898-2)</text>
           <text x="410" y="131" text-anchor="middle" font-size="10" fill="currentColor">SN65HVD230 + PESD1CAN + CM Choke</text>
-          <text x="410" y="147" text-anchor="middle" font-size="10" fill="#64748b">Split Term 120 Ω · Rolling Cnt + CRC-8</text>
+          <text x="410" y="147" text-anchor="middle" font-size="10" fill="#64748b">Split Term 120 Ω · F103/F407 Matched</text>
           <line x1="260" y1="128" x2="290" y2="128" stroke="#4f46e5" stroke-width="2.5"/>
           <line x1="530" y1="128" x2="560" y2="128" stroke="#4f46e5" stroke-width="2.5"/>
 
           <rect x="290" y="182" width="240" height="74" rx="10" fill="rgba(16,185,129,0.10)" stroke="#059669" stroke-width="1.5"/>
-          <text x="410" y="202" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">POWER MANAGEMENT (4-LAYER PCB)</text>
-          <text x="410" y="219" text-anchor="middle" font-size="10" fill="currentColor">12–24V → P-MOS Reverse + TVS → Buck 5V/3A</text>
-          <text x="410" y="236" text-anchor="middle" font-size="10" fill="#64748b">→ 3.3V Digital + 3.3V Analog (Ferrite)</text>
+          <text x="410" y="202" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">2S LiPo POWER (6.0–8.4V · 4-LAYER)</text>
+          <text x="410" y="219" text-anchor="middle" font-size="10" fill="currentColor">P-MOS Reverse + PTC → VM (TB6612)</text>
+          <text x="410" y="236" text-anchor="middle" font-size="10" fill="#64748b">→ Buck 5V/3.3V Logic + VBAT ADC Sense</text>
 
           <rect x="560" y="12" width="250" height="244" rx="14" fill="rgba(124,58,237,0.10)" stroke="#7c3aed" stroke-width="2"/>
           <text x="685" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#7c3aed">NODE B · DIGITAL DASHBOARD</text>
           <rect x="578" y="48" width="214" height="46" rx="8" fill="url(#capGrad2)"/>
-          <text x="685" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">STM32F407VGT6 (168 MHz)</text>
-          <text x="685" y="84" text-anchor="middle" font-size="10" fill="#fae8ff">FreeRTOS · Bootloader · Blackbox</text>
+          <text x="685" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">STM32F407VET6 (168 MHz)</text>
+          <text x="685" y="84" text-anchor="middle" font-size="10" fill="#fae8ff">PCLK1 42MHz · FreeRTOS · Telemetry</text>
           <rect x="578" y="108" width="214" height="44" rx="6" fill="var(--bg-surface)" stroke="#7c3aed"/>
-          <text x="685" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">TFT Display (ILI9341 / ST7789)</text>
-          <text x="685" y="141" text-anchor="middle" font-size="9" fill="#64748b">SPI1 + DMA Double-Buffer · 30+ FPS</text>
+          <text x="685" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">SPI TFT Display (ILI9341/ST7789)</text>
+          <text x="685" y="141" text-anchor="middle" font-size="9" fill="#64748b">SPI1 + DMA · Wait BSY before CS High</text>
           <rect x="578" y="164" width="102" height="42" rx="6" fill="var(--bg-surface)" stroke="#7c3aed"/>
-          <text x="629" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">BLE 5.0 Module</text>
-          <text x="629" y="196" text-anchor="middle" font-size="9" fill="#64748b">UART DMA · GATT</text>
+          <text x="629" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">JDY-23A BLE</text>
+          <text x="629" y="196" text-anchor="middle" font-size="9" fill="#64748b">UART DMA · CRC16</text>
           <rect x="690" y="164" width="102" height="42" rx="6" fill="var(--bg-surface)" stroke="#7c3aed"/>
-          <text x="741" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">SPI NOR Flash</text>
-          <text x="741" y="196" text-anchor="middle" font-size="9" fill="#64748b">W25Q128 · Log lỗi</text>
+          <text x="741" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">SPI Flash Log</text>
+          <text x="741" y="196" text-anchor="middle" font-size="9" fill="#64748b">W25Q64 · Fault Log</text>
           <rect x="578" y="216" width="214" height="28" rx="6" fill="rgba(124,58,237,0.12)" stroke="#7c3aed"/>
-          <text x="685" y="234" text-anchor="middle" font-size="10" font-weight="700" fill="#7c3aed">HMI Warning Audio + CAN Heartbeat</text>
+          <text x="685" y="234" text-anchor="middle" font-size="10" font-weight="700" fill="#7c3aed">HMI Warning + CAN Heartbeat 100ms</text>
         </svg>
       `,
       sixteenSteps: [
-        { step: '1–2. Problem & Requirement Spec', detail: 'Phân rã yêu cầu chức năng & an toàn: Thời gian cắt động cơ khi phát hiện vật cản < 250 mm hoặc mất Heartbeat CAN > 100 ms phải ≤ 20 ms. Tách biệt rõ *Giả định thiết kế* (VD: tải tối đa 10 A, `T_a ≤ 45°C`) và *Yêu cầu đo kiểm*.' },
-        { step: '3–4. Block Diagram & Safety Architecture', detail: 'Kiến trúc 2 nút phân tán: Node A (STM32F103) quyết định an toàn cục bộ (không phụ thuộc vào màn hình TFT nếu Node B bị treo!). Bảng ưu tiên CAN ID: `0x080` (E-Stop khẩn cấp — ưu tiên cao nhất), `0x101` (Telemetry cảm biến 50 Hz), `0x120` (Trạng thái động cơ & dòng), `0x200` (Lệnh cấu hình từ Dashboard).' },
-        { step: '5–6. Component Selection & Datasheet Verification', detail: 'MỌI linh kiện đều đối chiếu datasheet gốc trước khi chốt: STM32F103 (RM0008, `V_DD = 2.0–3.6V`), STM32F407 (RM0090, bắt buộc 2 tụ `VCAP`), VL53L0X (XSHUT + I2C 2.8–3.3V mức logic kiểm tra kỹ điện áp hoạt động!), MPU6050 (3.3V, địa chỉ `0x68`), SN65HVD230 (3.3V CAN, khác MCP2551 cần 5V!), TPS54302 (4.5–28V in, 3A out).' },
-        { step: '7. Circuit Calculations (Không đoán mò!)', detail: 'Tính đầy đủ: (a) Buck L/C & `R_top/R_bot`; (b) MOSFET `P_cond + P_sw` & `T_j < 100°C`; (c) Shunt 10 mΩ Kelvin + Gain 30 V/V; (d) I2C Pull-up 2.2 kΩ cho Fast-mode 400 kHz; (e) STM32F103/F407 bxCAN Bit Timing Sample Point 85–88%; (f) IPC-2152 độ rộng đường mạch 10 A.' },
-        { step: '8. Hierarchical Schematic Design', detail: 'Tách 6 trang Schematic sạch: `01_Top_Arch`, `02_Power_Tree`, `03_NodeA_STM32F103_Sensors`, `04_Motor_HBridge_Safety`, `05_NodeB_STM32F407_TFT_BLE`, `06_CAN_ESD_Connectors`. Đạt ERC 0 lỗi.' },
-        { step: '9. Dual-MCU Firmware & Safety FSM', detail: 'Node A chạy Safety FSM 5 trạng thái (`BOOT_SELF_TEST → IDLE → RUNNING → WARNING_SLOWDOWN → FAULT_LOCKED`). Muốn thoát `FAULT_LOCKED` phải hết vật cản + người dùng xác nhận Reset rõ ràng. Node B chạy FreeRTOS 4 task + SPI DMA TFT + BLE GATT.' },
-        { step: '10–11. 4-Layer PCB Layout & Manufacturing Prep', detail: 'Stackup `JLC04161H-3313` (L2 Solid GND). Phân 5 vùng sàn: Power Input/Buck | H-Bridge Power | Node A + Sensors | CAN + Protection | Node B + TFT/BLE (Keep-out ăng-ten BLE). Đạt DRC 0 lỗi + 26 điểm Gerber Checklist.' },
-        { step: '12–16. Bring-Up, HIL Testing, Debugging, Optimization & Final Docs', detail: 'Đóng điện 6 bước giới hạn dòng → Test tiêm lỗi (rút dây CAN, che VL53L0X < 200 mm, nghiêng MPU6050 > 45°, quá dòng giả lập) → Ghi biên bản *Thông số lý thuyết vs Đo thực tế* → Chốt bộ hồ sơ thiết kế hoàn chỉnh (Schematic, Gerber, BOM, Firmware Tag, Test Report).' }
+        { step: '1–2. Problem & Requirement Spec', detail: 'Phân rã yêu cầu chức năng & an toàn: Thời gian cắt động cơ TB6612FNG khi VL53L0X phát hiện vật cản < 200 mm phải ≤ 20 ms; mất Heartbeat CAN > 150 ms hoặc mất lệnh BLE > 1000 ms tự giảm tốc/khóa an toàn. Lưu ý minh bạch: thông số dưới đây là cấu hình tham chiếu học thuật, chưa thay thế biên bản đo thực tế trên bo mạch của bạn.' },
+        { step: '3–4. Block Diagram & Safety Architecture', detail: 'Kiến trúc 2 nút phân tán: Node A (STM32F103C8T6) quyết định an toàn cục bộ độc lập với Node B (STM32F407VET6). Bảng ưu tiên CAN ID: `0x080` (E-Stop/Fault — ưu tiên cao nhất), `0x101` (VL53L0X + MPU6050 Telemetry 50 Hz), `0x120` (Motor PWM/Encoder & 2S LiPo VBAT), `0x200` (Lệnh từ JDY-23A BLE/Dashboard).' },
+        { step: '5–6. Component Selection & Datasheet Verification', detail: 'Kiểm chứng từng IC qua tài liệu hãng: STM32F103C8T6 (RM0008, PCLK1 = 36 MHz), STM32F407VET6 (RM0090, PCLK1 = 42 MHz, bắt buộc 2 tụ VCAP 2.2 µF), VL53L0X (DocID029104, I2C 0x29, lưu ý ngưỡng logic 2.8 V/bo module có regulator), MPU6050 (0x68), JDY-23A (3.3 V UART BLE), TB6612FNG (Toshiba datasheet: VM max 15 V, I_avg 1.2 A / I_peak 3.2 A), SN65HVD230 (3.3 V CAN Transceiver).' },
+        { step: '7. Circuit Calculations (Số liệu kiểm chứng đầy đủ)', detail: '(a) CAN 500 kbps: F103 `36M/(6×12)=500k` (SP 83.3%) & F407 `42M/(6×14)=500k` (SP 85.7%); (b) Đo 2S LiPo 8.4 V: cầu phân áp `20 kΩ / 10 kΩ` → `V_ADC = 2.80 V`, `R_th = 6.67 kΩ`, UVLO `6.4 V → 2.13 V` (mã ADC ~2644); (c) Buck 7.4 V→3.3 V/1.5 A ở 500 kHz: `L_min ≈ 8.2 µH`, `I_sat ≥ 2.5 A`; (d) PWM TB6612FNG 20 kHz trên F103 72 MHz: `PSC=0, ARR=3599`; (e) I2C 400 kHz với `C_b = 100 pF`: `R_p = 2.2 kΩ`.' },
+        { step: '8. Hierarchical Schematic Design', detail: '6 trang Schematic chuẩn: `01_Top_Arch`, `02_2S_LiPo_Power_UVLO`, `03_NodeA_STM32F103_VL53L0X_MPU`, `04_Motor_TB6612FNG_SafeState`, `05_NodeB_STM32F407_TFT_JDY23A`, `06_CAN_ESD_Connectors`. Đạt ERC 0 lỗi.' },
+        { step: '9. Dual-MCU Firmware & Safety FSM', detail: 'Node A: Safety FSM 5 trạng thái (`SELF_TEST → IDLE → RUNNING → WARNING → FAULT_LOCKED`) + IWDG + I2C Bus Recovery 9 xung SCL. Node B: FreeRTOS 4 task (CAN RX, BLE TLV Parser, SPI TFT DMA Renderer, Health Monitor) dùng Queue & Mutex.' },
+        { step: '10–11. 4-Layer PCB Layout & Manufacturing Prep', detail: 'Stackup 4 lớp `JLC04161H-3313` (L2 Solid GND). Phân 5 vùng: 2S LiPo/Buck | TB6612FNG Power | Node A + I2C Sensors | CAN 120 Ω + TVS | Node B + SPI TFT + JDY-23A (cắt trống đồng 100% dưới ăng-ten BLE!). DRC 0 lỗi + 26/26 Gerber Checklist.' },
+        { step: '12–16. Bring-Up, Fault-Injection Testing & Final Docs', detail: 'Đo thông mạch nguội → Đóng điện Lab giới hạn 100 mA → Test từng ngoại vi → Tiêm 5 lỗi thực tế (rút CAN, che VL53L0X < 200 mm, cắt BLE, hạ nguồn 2S xuống 6.3 V, kẹt I2C) → Lập báo cáo Lý thuyết vs Đo thực tế.' }
+      ],
+      commonFailureModes: [
+        'Copy nguyên cấu hình CAN Bit Timing từ F103 (36 MHz) sang F407 (42 MHz) → lệch bitrate +16.7%, Bus-Off ngay khi nối dây.',
+        'Đổ đồng GND dưới ăng-ten JDY-23A BLE → mất kết nối quá 2 mét.',
+        'Dùng LDO AMS1117 hạ trực tiếp 8.4 V xuống 3.3 V cho cả TFT + MCU → nóng bỏng & Thermal Shutdown.',
+        'Quên kéo cứng `STBY` của TB6612FNG xuống GND bằng 10 kΩ → bánh xe giật chạy ngoài ý muốn lúc nạp code/Reset.'
+      ],
+      possibleImprovements: [
+        'Nâng cấp từ TB6612FNG (1.2 A) sang DRV8874/DRV8701 có cảm biến dòng tích hợp nếu dùng động cơ công suất lớn hơn.',
+        'Bổ sung Bootloader qua CAN (CAN-OTA) trên Node A và Node B để cập nhật firmware toàn hệ thống chỉ từ 1 cổng.'
       ],
       milestones: [
-        'M1: Chốt bảng thông số kỹ thuật, CAN ID matrix & bảng kiểm chứng Datasheet 6 IC chính',
-        'M2: Hoàn thành bảng tính toán mạch (Buck, MOSFET nhiệt, Shunt Kelvin, I2C, CAN Timing)',
+        'M1: Chốt bảng thông số kỹ thuật, CAN ID matrix & bảng kiểm chứng Datasheet 7 IC chính (F103, F407, VL53L0X, MPU6050, JDY-23A, TB6612FNG, SN65HVD230)',
+        'M2: Hoàn thành bảng tính toán số học (CAN 36M/42M, 2S LiPo UVLO, Buck L/C, PWM 20kHz, I2C Pull-up)',
         'M3: Vẽ trọn 6 trang Schematic + đạt ERC 0 lỗi',
-        'M4: Layout PCB 4 lớp (5 vùng sàn + L2 Solid GND + Keep-out BLE) + DRC 0 lỗi + 26/26 Gerber',
-        'M5: Hoàn thiện Firmware Node A (Safety FSM + VL53L0X + MPU6050 + PID + CAN) & Node B (FreeRTOS + TFT + BLE)',
-        'M6: Hoàn thành biên bản Bring-Up & 5 kịch bản kiểm thử an toàn Fail-Safe thực tế'
+        'M4: Layout PCB 4 lớp (5 vùng sàn + L2 Solid GND + Keep-out ăng-ten JDY-23A) + DRC 0 lỗi + 26/26 Gerber',
+        'M5: Hoàn thiện Firmware Node A (Safety FSM + VL53L0X XSHUT + TB6612FNG + CAN) & Node B (FreeRTOS + SPI TFT DMA + JDY-23A CRC16)',
+        'M6: Hoàn thành biên bản Bring-Up & 5 kịch bản kiểm thử tiêm lỗi Fail-Safe thực tế'
       ]
     }
   ];

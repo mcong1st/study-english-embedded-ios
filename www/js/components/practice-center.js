@@ -120,6 +120,27 @@ window.LexiApp.views = window.LexiApp.views || {};
                 <strong>⚠ Giới hạn kỹ thuật (Limitations):</strong><br/>${esc(cur.limitations)}
               </div>
             </div>
+
+            ${cur.principle ? `
+              <div class="card card-muted flex-col gap-3" style="padding:12px 14px;">
+                <div class="text-xs font-semibold text-muted">📚 BẢN CHẤT KỸ THUẬT · BIẾN SỐ · VÍ DỤ GIẢI MẪU &amp; ỨNG DỤNG THIẾT KẾ</div>
+                <div class="text-sm" style="line-height:1.6;"><strong>Nguyên lý:</strong> ${esc(cur.principle)}</div>
+                ${Array.isArray(cur.variables) && cur.variables.length ? `
+                  <div class="text-xs" style="line-height:1.6;">
+                    <strong>Định nghĩa biến &amp; đơn vị:</strong>
+                    <ul style="margin:4px 0 0;padding-left:1.15rem;">
+                      ${cur.variables.map((vr) => `<li>${esc(vr)}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
+                ${cur.workedExample ? `
+                  <div style="padding:10px 12px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-subtle);font-size:0.82rem;line-height:1.6;white-space:pre-line;">
+                    <strong>🧮 Ví dụ giải mẫu từng bước:</strong>\n${esc(cur.workedExample)}
+                  </div>
+                ` : ''}
+                ${cur.designUsage ? `<div class="text-xs text-muted"><strong>🛠 Cách dùng trong thiết kế thực tế:</strong> ${esc(cur.designUsage)}</div>` : ''}
+              </div>
+            ` : ''}
           </article>
         </div>
       `;
@@ -172,7 +193,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             <div class="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h3 style="margin:0;font-size:1.05rem;font-weight:800;">🐞 Embedded Debugging Academy — 12 Tình huống Lỗi Thực tế</h3>
-                <p class="text-xs text-muted" style="margin:3px 0 0;">Đọc log phần cứng, tự phân tích nguyên nhân gốc và kiểm chứng giả thuyết từng bước — hệ thống KHÔNG mở đáp án trước khi bạn tự chẩn đoán!</p>
+                <p class="text-xs text-muted" style="margin:3px 0 0;">Đọc log phần cứng, đối chiếu danh sách nguyên nhân khả dĩ, tự phân tích và mở gợi ý từng bước — hệ thống KHÔNG mở đáp án trước khi bạn tự chẩn đoán!</p>
               </div>
               <span class="badge badge-green">Đã giải: ${solvedCount}/${debugCases.length}</span>
             </div>
@@ -193,6 +214,7 @@ window.LexiApp.views = window.LexiApp.views || {};
                 <span class="badge">${esc(cur.difficulty)}</span>
                 ${alreadySolved ? '<span class="badge badge-green">✓ Đã chẩn đoán chuẩn</span>' : ''}
               </div>
+              ${cur.relatedCalc ? `<button type="button" class="btn btn-sm btn-ghost" data-dbg-jump-calc="${esc(cur.relatedCalc)}">🧮 Mở Máy tính liên quan →</button>` : ''}
             </div>
 
             <h3 style="margin:0;font-size:1.12rem;font-weight:800;">${esc(cur.title)}</h3>
@@ -220,6 +242,15 @@ window.LexiApp.views = window.LexiApp.views || {};
               <div class="text-xs font-semibold text-muted mb-1">5. Debug Logs / Register / Logic Analyzer Capture</div>
               <pre style="margin:0;padding:12px;border-radius:10px;background:#0f172a;color:#e2e8f0;font-size:0.82rem;overflow-x:auto;line-height:1.55;"><code>${esc(cur.logs)}</code></pre>
             </div>
+
+            ${Array.isArray(cur.possibleCauses) && cur.possibleCauses.length ? `
+              <div class="card card-muted" style="padding:11px 13px;">
+                <div class="text-xs font-semibold text-muted mb-1">🧭 Các nguyên nhân khả dĩ cần khoanh vùng (Differential Diagnosis — chưa kết luận vội)</div>
+                <ul class="text-xs" style="margin:0;padding-left:1.15rem;line-height:1.6;">
+                  ${cur.possibleCauses.map((pc) => `<li>${esc(pc)}</li>`).join('')}
+                </ul>
+              </div>
+            ` : ''}
 
             <!-- Progressive Debugging Steps (Clues) -->
             <div class="flex-col gap-2">
@@ -260,15 +291,29 @@ window.LexiApp.views = window.LexiApp.views || {};
 
             ${canSeeSolution ? `
               <div class="feedback-block correct-box flex-col gap-2" id="dbg-solution-box">
-                <div style="font-weight:800;font-size:0.96rem;">✓ Chẩn đoán chính xác! Đã mở khóa Phương án Xử lý &amp; Giải thích chuyên sâu:</div>
+                <div style="font-weight:800;font-size:0.96rem;">✓ Chẩn đoán chính xác! Đã mở khóa Phương án Xử lý, Phòng ngừa &amp; Giải thích chuyên sâu:</div>
                 <div class="text-sm"><strong>8. Giải pháp chuẩn (Correct Solution):</strong> ${esc(cur.solution)}</div>
                 <div class="text-sm"><strong>9. Phân tích nguyên lý (Explanation):</strong> ${esc(cur.explanation)}</div>
+                ${Array.isArray(cur.prevention) && cur.prevention.length ? `
+                  <div class="text-xs" style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);">
+                    <strong>🛡 Quy tắc phòng ngừa tái diễn (Design &amp; Review Prevention):</strong>
+                    <ul style="margin:4px 0 0;padding-left:1.15rem;line-height:1.55;">
+                      ${cur.prevention.map((pr) => `<li>${esc(pr)}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
                 <div class="text-xs text-muted"><strong>📚 Nguồn chính hãng:</strong> ${esc(cur.reference)}</div>
               </div>
             ` : ''}
           </article>
         </div>
       `;
+
+      panel.querySelectorAll('[data-dbg-jump-calc]').forEach((b) => b.addEventListener('click', () => {
+        activeCalcId = b.getAttribute('data-dbg-jump-calc');
+        activeTab = 'calculators';
+        paint();
+      }));
 
       panel.querySelectorAll('[data-dbg-id]').forEach((b) => b.addEventListener('click', () => {
         activeDebugId = b.getAttribute('data-dbg-id');

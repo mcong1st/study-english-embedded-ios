@@ -310,6 +310,174 @@ window.LexiApp = window.LexiApp || {};
     }
   ];
 
+  // v2.1 Batch 4 (P1): Complete Engineering English Enrichment for all 15 Topics & 60 Terms
+  // Adds wordFamily, collocations, exampleSentence, commonMisuse, datasheetReadingNote, and links.
+  const ENRICH_TOPICS = {
+    'ee-01-mcu': {
+      relatedLesson: 'e2-l1', relatedCalc: 'stm32-timer', relatedDebug: 'dbg-09-hardfault',
+      datasheetReadingNote: 'Trong Datasheet MCU, luôn phân biệt bảng "Absolute Maximum Ratings" (giới hạn phá hủy chip — KHÔNG vận hành ở đây!) với "General Operating Conditions" (dải làm việc thực tế, vd VDD = 2.0–3.6 V, TA = −40..+85 °C).',
+      vocabMeta: {
+        'deterministic': { wordFamily: 'determinism (n), deterministically (adv)', collocations: ['deterministic latency', 'deterministic execution'], exampleSentence: 'A bare-metal safety loop provides deterministic response times under 20 microseconds.', commonMisuse: 'Do not confuse "deterministic" (predictable worst-case time) with merely "fast" (average speed).' },
+        'non-volatile': { wordFamily: 'volatility (n), volatile (adj)', collocations: ['non-volatile memory (NVM)', 'non-volatile storage'], exampleSentence: 'Calibration constants must be stored in non-volatile Flash rather than SRAM.', commonMisuse: 'Do not confuse hardware "non-volatile memory" with the C keyword "volatile" (compiler optimization barrier).' },
+        'peripheral': { wordFamily: 'peripherally (adv)', collocations: ['on-chip peripheral', 'peripheral clock gating'], exampleSentence: 'You must enable the peripheral clock in RCC before writing to any peripheral register.', commonMisuse: 'In embedded docs, "peripheral" means on-chip timers/UART/ADC, not only external USB mice/keyboards.' },
+        'bus matrix': { wordFamily: 'multi-layer AHB matrix (n)', collocations: ['AHB bus matrix', 'concurrent bus access'], exampleSentence: 'The AHB bus matrix allows DMA and CPU to access different SRAM banks concurrently.', commonMisuse: 'Do not assume every SRAM block connects to DMA — e.g., STM32F4 CCM RAM is CPU-only.' }
+      }
+    },
+    'ee-02-registers': {
+      relatedLesson: 'e1-l6', relatedCalc: 'uart-baud', relatedDebug: 'dbg-07-isr-volatile',
+      datasheetReadingNote: 'Trong STM32 Reference Manual, đọc kỹ ký hiệu quyền truy cập từng bit thanh ghi: `rw` (đọc/ghi thường), `r` (chỉ đọc), `rc_w0` (đọc, ghi `0` để xóa cờ!), `rc_w1` (đọc, ghi `1` để xóa cờ — tuyệt đối không dùng `|=` vì sẽ xóa nhầm các cờ khác!).',
+      vocabMeta: {
+        'memory-mapped': { wordFamily: 'memory mapping (n)', collocations: ['memory-mapped I/O (MMIO)', 'memory-mapped register'], exampleSentence: 'STM32 peripherals are controlled via memory-mapped registers starting at 0x4000_0000.', commonMisuse: 'Avoid saying "port-mapped" on ARM Cortex-M; ARM has no separate x86 IN/OUT instructions.' },
+        'atomic': { wordFamily: 'atomicity (n), atomically (adv)', collocations: ['atomic write', 'atomic operation'], exampleSentence: 'Writing a single bit to GPIOx->BSRR performs an atomic pin toggle safe from interrupts.', commonMisuse: 'A 32-bit C statement like `cnt++` is NOT atomic on RISC Load-Store cores even if `cnt` is `uint32_t`.' },
+        'bitmask': { wordFamily: 'mask (v/n), masked (adj)', collocations: ['apply a bitmask', 'clear bits with inverted mask'], exampleSentence: 'Clear the 2-bit mode field with `~(0x3UL << pos)` before ORing the new configuration.', commonMisuse: 'Using signed `1 << 31` instead of unsigned `1UL << 31` invokes C Undefined Behavior.' },
+        'read-modify-write': { wordFamily: 'RMW (abbr)', collocations: ['RMW race condition', 'non-atomic RMW'], exampleSentence: 'Performing read-modify-write on ODR from both main and an ISR can silently corrupt pin states.', commonMisuse: 'Adding `volatile` does NOT make a read-modify-write sequence atomic.' }
+      }
+    },
+    'ee-03-interrupts': {
+      relatedLesson: 'e2-l7', relatedCalc: 'stm32-timer', relatedDebug: 'dbg-07-isr-volatile',
+      datasheetReadingNote: 'Trên ARM Cortex-M NVIC, **số ưu tiên NHỎ HƠN có mức ưu tiên CAO HƠN** (`Priority 0` cao nhất, `Priority 15` thấp nhất) — ngược hoàn toàn với `uxPriority` trong FreeRTOS (số LỚN HƠN ưu tiên CAO HƠN)!',
+      vocabMeta: {
+        'latency': { wordFamily: 'latent (adj)', collocations: ['interrupt latency', 'worst-case latency'], exampleSentence: 'Cortex-M4 hardware stacking achieves a 12-cycle interrupt entry latency at zero wait states.', commonMisuse: 'Do not mix up "latency" (delay for one event) with "throughput" (total events per second).' },
+        'preemption': { wordFamily: 'preempt (v), preemptive (adj)', collocations: ['preemption priority', 'preemptive scheduler'], exampleSentence: 'Assign a higher preemption priority to the safety E-Stop interrupt than to the UI timer.', commonMisuse: 'On STM32 NVIC, a lower numerical value means higher preemption priority.' },
+        're-entrant': { wordFamily: 're-entrancy (n)', collocations: ['re-entrant function', 'non-reentrant library call'], exampleSentence: 'Standard `strtok()` uses hidden static state and is not re-entrant across RTOS tasks.', commonMisuse: 'A function using static buffers is NOT re-entrant even if it contains no global variables.' },
+        'pending flag': { wordFamily: 'pend (v), pending (adj)', collocations: ['clear the pending flag', 'assert a pending bit'], exampleSentence: 'Always clear the EXTI pending flag by writing 1 to EXTI->PR before exiting the ISR.', commonMisuse: 'Writing `EXTI->PR |= mask` instead of `EXTI->PR = mask` accidentally clears other pending lines.' }
+      }
+    },
+    'ee-04-timers': {
+      relatedLesson: 'e2-l4', relatedCalc: 'stm32-timer', relatedDebug: 'dbg-06-timer-2x',
+      datasheetReadingNote: 'Trong sơ đồ Clock Tree STM32 (RM0090 §7.2), luôn đọc chú thích ở bộ nhân Timer: `If APB prescaler == 1 → f_TIM = PCLKx; else → f_TIM = 2 × PCLKx`. Và công thức luôn có `+ 1` cho cả `PSC` và `ARR`!',
+      vocabMeta: {
+        'prescaler': { wordFamily: 'prescale (v)', collocations: ['16-bit prescaler', 'timer prescaler register'], exampleSentence: 'Setting PSC to 71 divides a 72 MHz timer clock down to a 1 MHz tick rate.', commonMisuse: 'Forgetting that the effective divider is `(PSC + 1)`, not `PSC`.' },
+        'auto-reload': { wordFamily: 'reload (v/n)', collocations: ['auto-reload register (ARR)', 'auto-reload preload (ARPE)'], exampleSentence: 'Enable ARR preload so period changes take effect cleanly at the next update event.', commonMisuse: 'Updating ARR without preload can cause the counter to overshoot and wrap all the way to 65535.' },
+        'input capture': { wordFamily: 'capture (v/n)', collocations: ['input capture channel', 'rising-edge capture'], exampleSentence: 'Use hardware input capture to measure ultrasonic echo pulse width to 1 µs precision.', commonMisuse: 'Polling a GPIO pin in a while-loop introduces interrupt jitter compared to hardware capture.' },
+        'jitter': { wordFamily: 'jittery (adj)', collocations: ['timing jitter', 'low-jitter clock'], exampleSentence: 'Software-toggled PWM exhibits unacceptable jitter whenever higher-priority interrupts fire.', commonMisuse: 'Jitter is short-term cycle-to-cycle variation, whereas drift is slow long-term frequency shift.' }
+      }
+    },
+    'ee-05-dma': {
+      relatedLesson: 'e2-l15', relatedCalc: 'uart-baud', relatedDebug: 'dbg-05-dma-silent',
+      datasheetReadingNote: 'Khi đọc bảng DMA Request Mapping trong Reference Manual, kiểm tra đủ 3 thông số: `DMA1 vs DMA2`, `Stream/Channel`, và hướng `P2M / M2P` — đồng thời kiểm tra Bus Matrix xem vùng RAM đích có nối với DMA hay không.',
+      vocabMeta: {
+        'offload': { wordFamily: 'offloading (n)', collocations: ['offload the CPU', 'offload data transfers'], exampleSentence: 'SPI DMA offloads TFT framebuffer transfers so the CPU can parse CAN messages in parallel.', commonMisuse: 'DMA offloads byte movement, not protocol parsing or CRC computation unless hardware CRC is chained.' },
+        'circular buffer': { wordFamily: 'ring buffer (syn)', collocations: ['DMA circular mode', 'lock-free circular buffer'], exampleSentence: 'Pair DMA circular mode with UART IDLE interrupts to receive variable-length frames safely.', commonMisuse: 'In circular mode, DMA never stops on its own; failing to drain data fast enough causes silent overwrite.' },
+        'bus contention': { wordFamily: 'contend (v)', collocations: ['AHB bus contention', 'arbitrate bus contention'], exampleSentence: 'Simultaneous high-speed LCD DMA and ADC DMA can create bus contention if placed on one SRAM bank.', commonMisuse: 'Bus contention adds wait cycles, not syntax errors—verify worst-case timing under full load.' },
+        'cache coherency': { wordFamily: 'coherent (adj)', collocations: ['maintain cache coherency', 'invalidate D-Cache'], exampleSentence: 'On Cortex-M7, invalidate the D-Cache line after DMA reception so the CPU reads fresh SRAM data.', commonMisuse: 'Cleaning/invalidating an unaligned buffer can corrupt adjacent variables sharing the same 32-byte cache line.' }
+      }
+    },
+    'ee-06-uart': {
+      relatedLesson: 'e2-l6', relatedCalc: 'uart-baud', relatedDebug: 'dbg-01-uart-rx',
+      datasheetReadingNote: 'Đọc bảng thanh ghi `USART_BRR` (RM0090 §30.3.4): chú ý sự khác biệt giữa `OVER8 = 0` (4-bit fraction `[3:0]`) và `OVER8 = 1` (3-bit fraction `[2:0]`, bit `[3]` PHẢI bằng `0`). Sai số tổng 2 đầu phải `< ±2–3%`.',
+      vocabMeta: {
+        'asynchronous': { wordFamily: 'asynchronously (adv), synchronous (ant)', collocations: ['asynchronous serial link', 'asynchronous event'], exampleSentence: 'Because UART is asynchronous, both endpoints must match baud rate within roughly ±2%.', commonMisuse: 'Do not confuse "asynchronous" (no clock line) with "unreliable"—properly framed UART with CRC is robust.' },
+        'framing error': { wordFamily: 'frame (n/v)', collocations: ['detect a framing error', 'clear FE flag'], exampleSentence: 'A baud-rate mismatch or floating RX pin commonly triggers framing errors when the stop bit reads low.', commonMisuse: 'Ignoring FE/ORE error flags in STM32 HAL can halt subsequent interrupt reception.' },
+        'oversampling': { wordFamily: 'oversample (v)', collocations: ['16x oversampling', 'majority-vote oversampling'], exampleSentence: '16x oversampling improves noise immunity, whereas 8x oversampling doubles maximum achievable baud rate.', commonMisuse: 'In STM32 OVER8=1 mode, BRR bit 3 must remain cleared (0).' },
+        'flow control': { wordFamily: 'hardware handshake (syn)', collocations: ['RTS/CTS flow control', 'enable hardware flow control'], exampleSentence: 'Enable RTS/CTS hardware flow control when streaming large binary files over high-speed UART.', commonMisuse: 'Swapping RTS and CTS or omitting them when the peer expects handshaking stalls transmission completely.' }
+      }
+    },
+    'ee-07-spi': {
+      relatedLesson: 'e2-l9', relatedCalc: 'stm32-timer', relatedDebug: 'dbg-03-spi-mode',
+      datasheetReadingNote: 'Trong Timing Diagram của IC SPI, luôn kiểm tra 4 tham số sống còn: `CPOL/CPHA` (Mode 0–3), `f_SCK(max)`, `t_SU` (Data Setup Time trước cạnh lấy mẫu), và `t_CSH` (CS Hold Time sau cạnh clock cuối).',
+      vocabMeta: {
+        'full-duplex': { wordFamily: 'half-duplex (ant)', collocations: ['full-duplex transfer', 'simultaneous TX/RX'], exampleSentence: 'SPI is inherently full-duplex: every byte clocked out on MOSI clocks one byte back on MISO.', commonMisuse: 'To read from an SPI slave, the master must transmit dummy bytes (e.g., 0xFF) to generate SCK.' },
+        'clock polarity': { wordFamily: 'CPOL (abbr)', collocations: ['idle-low clock polarity', 'match CPOL and CPHA'], exampleSentence: 'Incorrect clock polarity shifts sampled bits by half a cycle, producing corrupted sensor IDs.', commonMisuse: 'SPI Mode 0 (CPOL=0, CPHA=0) and Mode 3 (CPOL=1, CPHA=1) both sample on the rising edge but idle differently.' },
+        'chip select': { wordFamily: 'slave select (syn), nCS/NSS (abbr)', collocations: ['assert chip select low', 'de-assert CS after BSY clears'], exampleSentence: 'Wait until SPI_SR_BSY clears before de-asserting chip select so the final byte finishes shifting out.', commonMisuse: 'Releasing CS inside DMA_TC callback cuts off the last byte still inside the SPI shift register.' },
+        'daisy-chain': { wordFamily: 'daisy-chained (adj)', collocations: ['daisy-chain topology', 'shift through daisy-chain'], exampleSentence: 'Multiple LED drivers can be daisy-chained from one MOSI line using a single shared chip select.', commonMisuse: 'Not all SPI slaves support daisy-chaining; check whether MISO shifts out prior MOSI data.' }
+      }
+    },
+    'ee-08-i2c': {
+      relatedLesson: 'e2-l8', relatedCalc: 'rc-filter', relatedDebug: 'dbg-02-i2c-nack',
+      datasheetReadingNote: 'Luôn kiểm tra quy ước địa chỉ trong Datasheet cảm biến: hầu hết hãng ghi **7-bit address** (vd VL53L0X `0x29`, MPU6050 `0x68`), nhưng STM32 HAL `HAL_I2C_Mem_Read()` đòi **8-bit shifted address** (`0x29 << 1 = 0x52`)!',
+      vocabMeta: {
+        'open-drain': { wordFamily: 'open-collector (BJT equiv)', collocations: ['open-drain output', 'external pull-up resistor'], exampleSentence: 'I2C uses open-drain drivers so multiple devices can pull SDA low without creating a short circuit.', commonMisuse: 'Configuring I2C pins as Push-Pull causes bus contention and can damage both MCU and sensor.' },
+        'clock stretching': { wordFamily: 'stretch (v)', collocations: ['support clock stretching', 'hold SCL low'], exampleSentence: 'A slow slave holds SCL low via clock stretching until its internal measurement buffer is ready.', commonMisuse: 'Bit-banged I2C drivers that ignore SCL readback break devices requiring clock stretching.' },
+        'bus capacitance': { wordFamily: 'capacitive (adj)', collocations: ['total bus capacitance C_b', '400 pF I2C limit'], exampleSentence: 'Excessive bus capacitance slows the RC rising edge, violating the 300 ns Fast-mode t_r specification.', commonMisuse: 'Using 10 kΩ pull-ups on a long 200 pF bus at 400 kHz produces sawtooth waves and NACK errors.' },
+        'arbitration': { wordFamily: 'arbitrate (v)', collocations: ['loss of arbitration', 'non-destructive arbitration'], exampleSentence: 'Multi-master I2C resolves collisions through bitwise arbitration where a dominant 0 wins over 1.', commonMisuse: 'I2C arbitration loss is not a hardware fault; firmware should back off and retry after STOP.' }
+      }
+    },
+    'ee-09-can': {
+      relatedLesson: 'e2-l10', relatedCalc: 'can-bit-timing', relatedDebug: 'dbg-04-can-busoff',
+      datasheetReadingNote: 'Kiểm tra bảng Electrical Characteristics của CAN Transceiver: `SN65HVD230` chạy nguồn `3.3 V` (trực tiếp với STM32), trong khi `TJA1050/MCP2551` cần nguồn `5 V` (cần kiểm tra chân RXD có 5V-tolerant không!).',
+      vocabMeta: {
+        'differential pair': { wordFamily: 'differentially (adv)', collocations: ['120 Ω differential pair', 'twisted differential pair'], exampleSentence: 'CANH and CANL form a 120 Ω differential pair that rejects common-mode motor noise.', commonMisuse: 'Do not route CANH and CANL on separate layers far apart; keep them tightly coupled and length-matched.' },
+        'dominant / recessive': { wordFamily: 'dominance (n)', collocations: ['dominant logic 0', 'recessive logic 1'], exampleSentence: 'On CAN bus, a dominant 0 (V_diff ≈ 2 V) always overrides a recessive 1 (V_diff ≈ 0 V) during arbitration.', commonMisuse: 'Remember CAN logic is inverted relative to voltage difference: 0 is Dominant, 1 is Recessive.' },
+        'termination resistor': { wordFamily: 'terminate (v)', collocations: ['120 Ω termination resistor', 'split termination'], exampleSentence: 'Install 120 Ω termination resistors only at the two physical ends of the bus (measuring ~60 Ω unpowered).', commonMisuse: 'Enabling 120 Ω on every node in a 4-node bus drops impedance to 30 Ω and collapses dominant voltage.' },
+        'common-mode noise': { wordFamily: 'CMRR (abbr)', collocations: ['reject common-mode noise', 'common-mode choke'], exampleSentence: 'Adding a common-mode choke and split termination attenuates common-mode noise from PWM motor drives.', commonMisuse: 'A differential receiver still has a finite common-mode voltage range (typically −2 V to +7 V) — share a reference ground!' }
+      }
+    },
+    'ee-10-adc': {
+      relatedLesson: 'e2-l5', relatedCalc: 'adc-resolution', relatedDebug: 'dbg-05-dma-silent',
+      datasheetReadingNote: 'Trong bảng ADC Characteristics của STM32 Datasheet, tra cột `R_AIN (max)` tương ứng với thời gian lấy mẫu `t_S` (cycles) — nguồn trở kháng càng cao càng phải tăng `Sampling Time` để nạp đủ tụ `C_ADC`!',
+      vocabMeta: {
+        'quantization': { wordFamily: 'quantize (v), quantum (n)', collocations: ['quantization error', 'quantization step (1 LSB)'], exampleSentence: 'A 12-bit SAR ADC with a 3.3 V reference has a quantization step of 0.8057 mV per LSB.', commonMisuse: 'Averaging identical DC readings without slight noise (dither) cannot overcome quantization step limits.' },
+        'aliasing': { wordFamily: 'alias (n/v), anti-aliasing (adj)', collocations: ['anti-aliasing RC filter', 'Nyquist aliasing'], exampleSentence: 'Signals above half the sampling rate fold back as aliasing artifacts unless attenuated by an analog filter.', commonMisuse: 'Digital averaging AFTER sampling cannot remove high-frequency noise that has already aliased into baseband.' },
+        'sampling capacitor': { wordFamily: 'sample-and-hold (S/H)', collocations: ['internal sampling capacitor C_ADC', 'charge-bucket capacitor'], exampleSentence: 'High source impedance prevents the internal sampling capacitor from settling within the acquisition window.', commonMisuse: 'Placing a tiny series resistor without a local charge-bucket capacitor degrades high-speed SAR accuracy.' },
+        'effective number of bits': { wordFamily: 'ENOB (abbr)', collocations: ['achieve 10.8-bit ENOB', 'noise-limited ENOB'], exampleSentence: 'Switching noise on VDDA can degrade a 12-bit ADC down to less than 9 effective number of bits.', commonMisuse: 'Do not assume a 12-bit peripheral delivers 12 noise-free bits without clean VREF+ layout.' }
+      }
+    },
+    'ee-11-pwm': {
+      relatedLesson: 'e2-l4', relatedCalc: 'pwm-calc', relatedDebug: 'dbg-06-timer-2x',
+      datasheetReadingNote: 'Khi đọc Datasheet IC cầu H (`TB6612FNG`, `DRV8874`), phân biệt rõ **`I_out (Average / Continuous)`** (vd `1.2 A` trên TB6612FNG) với **`I_peak` (xung < 10 ms)** (`3.2 A`) và kiểm tra tần số PWM tối đa (`f_PWM ≤ 100 kHz`).',
+      vocabMeta: {
+        'duty cycle': { wordFamily: 'duty ratio (syn)', collocations: ['50% duty cycle', 'adjust PWM duty cycle'], exampleSentence: 'The average DC motor voltage scales approximately linearly with the PWM duty cycle.', commonMisuse: 'At very low duty cycles (< 5%), MOSFET turn-on/off delays distort the effective average voltage.' },
+        'dead-time': { wordFamily: 'dead-time insertion (n)', collocations: ['hardware dead-time', 'configure TIM1 BDTR dead-time'], exampleSentence: 'Insert at least 300 ns of hardware dead-time between complementary high-side and low-side gate signals.', commonMisuse: 'Never rely on software delays between toggling high-side and low-side GPIOs—use hardware BDTR dead-time.' },
+        'shoot-through': { wordFamily: 'cross-conduction (syn)', collocations: ['prevent shoot-through current', 'catastrophic shoot-through'], exampleSentence: 'Simultaneous conduction of both half-bridge MOSFETs causes a shoot-through short directly across VBAT.', commonMisuse: 'Shoot-through can still occur with dead-time if fast dV/dt Miller coupling falsely turns on the off MOSFET.' },
+        'complementary': { wordFamily: 'complement (n/v)', collocations: ['complementary PWM outputs', 'CH1 and CH1N pair'], exampleSentence: 'STM32 Advanced Timers generate complementary PWM pairs with hardware break input for emergency stop.', commonMisuse: 'Do not spell "complementary" (paired opposite) as "complimentary" (free/praising).' }
+      }
+    },
+    'ee-12-power': {
+      relatedLesson: 'e1-l4', relatedCalc: 'buck-converter', relatedDebug: 'dbg-12-watchdog-reset',
+      datasheetReadingNote: 'Khi đọc Datasheet nguồn LDO/Buck, luôn kiểm tra 3 biểu đồ thực tế thay vì chỉ đọc trang 1: **(1) Efficiency vs I_out**, **(2) Thermal Resistance `R_θJA` (JEDEC vs bo nhỏ)**, và **(3) PSRR vs Frequency**.',
+      vocabMeta: {
+        'dropout voltage': { wordFamily: 'low-dropout (LDO)', collocations: ['minimum dropout voltage', 'enter dropout region'], exampleSentence: 'If the 2S LiPo sags below V_out plus the LDO dropout voltage, the 5 V rail loses regulation.', commonMisuse: 'AMS1117 has a ~1.1–1.3 V dropout voltage, so it CANNOT regulate 3.3 V reliably from a 3.7 V 1S LiPo!' },
+        'quiescent current': { wordFamily: 'I_q (abbr)', collocations: ['ultra-low quiescent current', 'no-load I_q'], exampleSentence: 'Replacing a 5 mA I_q regulator with a 1.6 µA MCP1700 extends coin-cell standby life by 100x.', commonMisuse: 'Do not confuse "quiescent current" (regulator enabled at zero load) with "shutdown current" (EN pin low).' },
+        'PSRR': { wordFamily: 'Power Supply Rejection Ratio', collocations: ['high-frequency PSRR', 'PSRR roll-off'], exampleSentence: 'An LDO with 60 dB PSRR at 100 kHz attenuates upstream Buck ripple by a factor of 1,000.', commonMisuse: 'LDO PSRR drops sharply above ~100–500 kHz unless paired with a Ferrite Bead / LC filter.' },
+        'hot loop': { wordFamily: 'switching current loop', collocations: ['minimize the Buck hot loop', 'high di/dt hot loop'], exampleSentence: 'Keeping the input capacitor within 2 mm of VIN and PGND minimizes the Buck converter hot loop area.', commonMisuse: 'The hot loop in a Buck converter is the INPUT capacitor + switches loop (discontinuous current), NOT the output inductor loop!' }
+      }
+    },
+    'ee-13-pcb-layout': {
+      relatedLesson: 'e3-l5', relatedCalc: 'pcb-trace-width', relatedDebug: 'dbg-05-dma-silent',
+      datasheetReadingNote: 'Trong mục "Layout Guidelines" ở cuối mọi Datasheet IC (Buck, MCU, BLE), các đường in đậm và hình mẫu khuyến nghị (Recommended Land Pattern + Keepout) là kết quả đo kiểm EMI thực tế của hãng — ưu tiên tuân theo trước mọi mẹo truyền miệng.',
+      vocabMeta: {
+        'decoupling capacitor': { wordFamily: 'decouple (v), bypass cap (syn)', collocations: ['local decoupling capacitor', 'low-ESL decoupling'], exampleSentence: 'Place one 100 nF 0402 decoupling capacitor directly next to every VDD/VSS pin pair.', commonMisuse: 'Grouping all ten 100 nF capacitors together in one corner defeats their high-frequency decoupling role.' },
+        'thermal relief': { wordFamily: 'thermal spoke (n)', collocations: ['thermal relief spokes', 'flood-over without thermal relief'], exampleSentence: 'Thermal relief spokes prevent solid copper planes from wicking heat away during soldering.', commonMisuse: 'Use direct solid connections (no thin spokes) on high-current >5 A thermal vias and Buck PGND pads.' },
+        'stackup': { wordFamily: 'layer stack-up (n)', collocations: ['4-layer controlled-impedance stackup', 'symmetric stackup'], exampleSentence: 'Confirm the manufacturer stackup dielectric height H and Er before calculating 50 Ω or 90 Ω traces.', commonMisuse: 'An asymmetric copper stackup causes severe board warpage during reflow soldering.' },
+        'creepage / clearance': { wordFamily: 'creep (v), clear (adj)', collocations: ['minimum creepage distance', 'air clearance per IEC 62368-1'], exampleSentence: 'Cutting an isolation slot increases surface creepage distance between AC mains and low-voltage logic.', commonMisuse: 'Clearance is shortest distance through AIR; creepage is shortest path along the PCB SURFACE.' }
+      }
+    },
+    'ee-14-si': {
+      relatedLesson: 'e3-l9', relatedCalc: 'pcb-trace-width', relatedDebug: 'dbg-03-spi-mode',
+      datasheetReadingNote: 'Trong Datasheet IC số tốc độ cao, tra thông số **`t_r` / `t_f` (Rise/Fall Time)** để tính `f_knee = 0.5 / t_r` và `L_crit = t_r / (6 · t_pd)` — cạnh xung nhanh mới quyết định bài toán Signal Integrity, không phải tần số clock!',
+      vocabMeta: {
+        'characteristic impedance': { wordFamily: 'Z_0 (symbol)', collocations: ['50 Ω characteristic impedance', 'controlled-impedance trace'], exampleSentence: 'A 90 Ω USB differential pair requires exact trace width and spacing over an unbroken reference plane.', commonMisuse: 'Characteristic impedance Z_0 is NOT DC copper resistance; you cannot measure Z_0 with a standard ohmmeter!' },
+        'crosstalk': { wordFamily: 'NEXT / FEXT (abbr)', collocations: ['aggressor-victim crosstalk', '3H spacing rule'], exampleSentence: 'Separating parallel high-speed traces by at least 3× dielectric height H dramatically reduces crosstalk.', commonMisuse: 'Spacing scales with height H above the reference plane (3H), not merely trace width W.' },
+        'reflection': { wordFamily: 'reflect (v), reflective (adj)', collocations: ['impedance-mismatch reflection', 'source-terminated reflection'], exampleSentence: 'An unterminated fast SPI clock produces overshoot and ringing due to load-end reflections.', commonMisuse: 'A 33 Ω series termination resistor must sit right at the SOURCE driver, not at the far receiver end.' },
+        'return current': { wordFamily: 'return path (n)', collocations: ['unbroken return current path', 'return-path discontinuity'], exampleSentence: 'Routing a clock trace across a ground-plane split forces return current into a large radiating loop.', commonMisuse: 'High-frequency return current follows least INDUCTANCE (directly under the trace), not shortest DC resistance.' }
+      }
+    },
+    'ee-15-emi-emc': {
+      relatedLesson: 'e3-l6', relatedCalc: 'buck-converter', relatedDebug: 'dbg-04-can-busoff',
+      datasheetReadingNote: 'Khi chọn diode TVS trong Datasheet, luôn kiểm tra 4 thông số: `V_RWM` (áp làm việc ngược ≥ áp rail max), `V_C` (áp kẹp ở dòng xung đỉnh — phải thấp hơn ngưỡng phá hủy IC!), `C_j` (điện dung ký sinh < 1 pF cho USB/CAN tốc độ cao), và chuẩn `IEC 61000-4-2` (±8 kV contact / ±15 kV air).',
+      vocabMeta: {
+        'radiated emission': { wordFamily: 'radiate (v), emit (v)', collocations: ['pass CISPR radiated emissions', 'suppress radiated EMI'], exampleSentence: 'Common-mode currents of just a few microamps on an unshielded cable can fail radiated emission limits.', commonMisuse: 'Radiated emissions are usually dominated by attached cables acting as antennas, not only the bare PCB.' },
+        'susceptibility': { wordFamily: 'susceptible (adj), immunity (ant)', collocations: ['RF susceptibility', 'ESD immunity'], exampleSentence: 'Floating reset lines and unshielded ADC traces increase system susceptibility to motor-drive transients.', commonMisuse: 'EMC requires BOTH low emissions AND high immunity (low susceptibility).' },
+        'TVS diode': { wordFamily: 'transient voltage suppressor', collocations: ['low-capacitance TVS array', 'flow-through TVS layout'], exampleSentence: 'Route USB D+/D− directly through the TVS diode pads with zero stub length to minimize clamping overshoot.', commonMisuse: 'A long ground via or T-stub adds L·(dI/dt) voltage spikes that defeat even the best TVS diode.' },
+        'common-mode choke': { wordFamily: 'CMC (abbr)', collocations: ['CAN common-mode choke', 'bifilar-wound CMC'], exampleSentence: 'A common-mode choke passes differential CAN signals freely while presenting high impedance to common-mode RF.', commonMisuse: 'Always place the ESD TVS diode on the connector side BEFORE the common-mode choke.' }
+      }
+    }
+  };
+
+  TOPICS.forEach((t) => {
+    const en = ENRICH_TOPICS[t.id];
+    if (!en) return;
+    t.relatedLesson = en.relatedLesson;
+    t.relatedCalc = en.relatedCalc;
+    t.relatedDebug = en.relatedDebug;
+    t.datasheetReadingNote = en.datasheetReadingNote;
+    t.techVocab.forEach((v) => {
+      const m = en.vocabMeta && en.vocabMeta[v.word];
+      if (m) Object.assign(v, m);
+    });
+  });
+
   window.LexiApp.ENGLISH_ENGINEERING_BRIDGE_V36 = {
     topics: TOPICS
   };

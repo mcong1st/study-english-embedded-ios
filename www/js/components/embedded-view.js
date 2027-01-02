@@ -129,11 +129,136 @@ window.LexiApp.views = window.LexiApp.views || {};
     let labReturnLessonId = null;
     const unsavedLabDrafts = {};
     const selfCheckOpen = {};
+    const masteryPicked = {}; // { [lessonOrPcbId]: optionIdx }
     const openPhases = { E1: true, E2: true };
     if (params && params.phaseId) openPhases[params.phaseId] = true;
     if (selectedLessonId) {
       const hit = flatLessons.find((x) => x.lesson.id === selectedLessonId);
       if (hit) openPhases[hit.phase.id] = true;
+    }
+
+    function renderMasteryOverviewBlock(itemId) {
+      const cm = window.LexiApp.CURRICULUM_MASTERY_V37;
+      const m = cm && cm.get(itemId);
+      if (!m) return '';
+      const calcs = (window.LexiApp.ENGINEERING_CALCULATORS && window.LexiApp.ENGINEERING_CALCULATORS.calculators) || [];
+      const dbgs = (window.LexiApp.EMBEDDED_DEBUGGING_CASES && window.LexiApp.EMBEDDED_DEBUGGING_CASES.cases) || [];
+      const projs = (window.LexiApp.ACADEMY_LABS_PROJECTS && window.LexiApp.ACADEMY_LABS_PROJECTS.projects) || [];
+      const engs = (window.LexiApp.ENGLISH_ENGINEERING_BRIDGE_V36 && window.LexiApp.ENGLISH_ENGINEERING_BRIDGE_V36.topics) || [];
+
+      const prereqBtns = (m.prerequisites || []).map((pid) => {
+        const hitEmb = flatLessons.find((x) => x.lesson.id === pid);
+        if (hitEmb) {
+          return `<button type="button" class="btn btn-sm btn-ghost" data-open-lesson="${esc(pid)}" title="Mở bài tiên quyết">↩ ${esc(hitEmb.phase.id)} · ${esc(hitEmb.lesson.title.slice(0, 32))}</button>`;
+        }
+        const hitPcb = pcbData && (pcbData.levels || []).find((x) => x.id === pid);
+        if (hitPcb) {
+          return `<button type="button" class="btn btn-sm btn-ghost" data-pcb-lv="${esc(pid)}" data-pcb-scrolltop="1">↩ PCB Cấp ${hitPcb.num}</button>`;
+        }
+        return '';
+      }).filter(Boolean).join('');
+
+      const linkBtns = [
+        ...(m.relatedCalcs || []).map((cid) => {
+          const c = calcs.find((x) => x.id === cid);
+          return c ? `<button type="button" class="btn btn-sm btn-ghost" data-jump-route="practice" data-jump-tab="calculators" data-jump-calc="${esc(cid)}">🧮 ${esc(c.name)}</button>` : '';
+        }),
+        ...(m.relatedDebug || []).map((did) => {
+          const d = dbgs.find((x) => x.id === did);
+          return d ? `<button type="button" class="btn btn-sm btn-ghost" data-jump-route="practice" data-jump-tab="debugging" data-jump-debug="${esc(did)}">🛠 ${esc(d.title.slice(0, 34))}</button>` : '';
+        }),
+        ...(m.relatedProjects || []).map((prid) => {
+          const pr = projs.find((x) => x.id === prid);
+          return pr ? `<button type="button" class="btn btn-sm btn-ghost" data-jump-route="academy" data-jump-tab="projects" data-jump-proj="${esc(prid)}">🚀 ${esc(pr.title.slice(0, 34))}</button>` : '';
+        }),
+        ...(m.relatedEngTech || []).map((eid) => {
+          const et = engs.find((x) => x.id === eid);
+          return et ? `<button type="button" class="btn btn-sm btn-ghost" data-jump-route="tech-english" data-jump-topic="${esc(eid)}">🌐 ${esc(et.title.slice(0, 30))}</button>` : '';
+        })
+      ].filter(Boolean).join('');
+
+      return `
+        <section class="emb-page-section" style="border-left:4px solid var(--accent-primary); background:var(--bg-surface-muted);">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h3 class="emb-page-section-title" style="margin:0;">🎯 Mục tiêu Năng lực Đầu ra &amp; Liên kết Thực hành</h3>
+            <span class="badge badge-cyan">Chuẩn Kỹ sư v2.1</span>
+          </div>
+          <ul style="margin:0.45rem 0 0 0; padding-left:1.2rem; display:flex; flex-direction:column; gap:0.32rem; font-size:0.86rem; line-height:1.58;">
+            ${(m.learningObjectives || []).map((o) => `<li>${fmtRich(o)}</li>`).join('')}
+          </ul>
+          ${prereqBtns ? `
+            <div class="flex items-center gap-2 flex-wrap mt-2" style="padding-top:0.5rem; border-top:1px dashed var(--border-subtle);">
+              <span class="text-xs font-semibold text-muted">Kiến thức tiên quyết:</span>
+              ${prereqBtns}
+            </div>
+          ` : ''}
+          ${linkBtns ? `
+            <div class="flex items-center gap-2 flex-wrap mt-2" style="padding-top:0.5rem; border-top:1px dashed var(--border-subtle);">
+              <span class="text-xs font-semibold text-muted">Thực hành liên kết:</span>
+              ${linkBtns}
+            </div>
+          ` : ''}
+        </section>
+      `;
+    }
+
+    function renderMasteryAssessmentBlock(itemId) {
+      const cm = window.LexiApp.CURRICULUM_MASTERY_V37;
+      const m = cm && cm.get(itemId);
+      if (!m) return '';
+      const ex = m.gradedExercise;
+      const picked = masteryPicked[itemId];
+      const answered = typeof picked === 'number';
+      const isRight = answered && ex && picked === ex.correctIndex;
+
+      return `
+        ${ex ? `
+          <section class="emb-page-section" style="border-left:4px solid #6366f1;">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="emb-page-section-title" style="margin:0;">🧪 Bài tập Kiểm định Năng lực Kỹ sư (${esc(ex.level || 'L4')})</h3>
+              <span class="badge badge-blue">Có lời giải &amp; Phân tích lỗi sai phổ biến</span>
+            </div>
+            <p class="text-sm font-semibold mt-2" style="line-height:1.6; margin-bottom:0.6rem;">${fmtRich(ex.prompt)}</p>
+            <div class="flex-col gap-2">
+              ${(ex.options || []).map((opt, oi) => {
+                let border = 'var(--border-subtle)';
+                let bg = 'var(--bg-surface)';
+                if (answered) {
+                  if (oi === ex.correctIndex) { border = 'var(--status-success)'; bg = 'var(--status-success-bg)'; }
+                  else if (oi === picked) { border = '#dc2626'; bg = 'rgba(220,38,38,0.08)'; }
+                }
+                return `
+                  <button type="button" data-mastery-pick="${esc(itemId)}" data-mastery-opt="${oi}"
+                    style="text-align:left; padding:0.65rem 0.85rem; border-radius:var(--radius-sm); border:1.5px solid ${border}; background:${bg}; color:var(--ink-primary); cursor:pointer; font-size:0.85rem; line-height:1.5;">
+                    <strong>${String.fromCharCode(65 + oi)}.</strong> ${fmtRich(opt)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${answered ? `
+              <div class="emb-meta-box mt-3" style="background:${isRight ? 'var(--status-success-bg)' : 'var(--accent-amber-soft)'}; border-color:${isRight ? 'var(--status-success-border)' : 'var(--accent-amber-border)'}; font-size:0.85rem; line-height:1.62;">
+                <div><strong>${isRight ? '✅ Chính xác!' : '❌ Chưa đúng — xem phân tích kỹ thuật:'}</strong></div>
+                <div class="mt-1">${fmtRich(ex.detailedSolution).replace(/\n/g, '<br/>')}</div>
+                ${ex.commonWrongApproach ? `<div class="mt-2"><strong>⚠ Sai lầm tư duy phổ biến:</strong> ${fmtRich(ex.commonWrongApproach)}</div>` : ''}
+                ${ex.sourceRef ? `<div class="text-xs text-muted mt-1">📚 Nguồn đối chiếu: ${esc(ex.sourceRef)}</div>` : ''}
+              </div>
+            ` : ''}
+          </section>
+        ` : ''}
+        ${m.engineeringChecklist && m.engineeringChecklist.length ? `
+          <details class="reader-accordion">
+            <summary>
+              <span>✅ Engineering Checklist (Kiểm duyệt trước khi chạy mạch / nạp firmware)</span>
+              <span class="text-xs text-muted">${m.engineeringChecklist.length} điểm soát</span>
+            </summary>
+            <div class="reader-accordion-body">
+              <ul style="margin:0; padding-left:1.2rem; display:flex; flex-direction:column; gap:0.35rem; font-size:0.85rem; line-height:1.58;">
+                ${m.engineeringChecklist.map((ck) => `<li>${fmtRich(ck)}</li>`).join('')}
+              </ul>
+            </div>
+          </details>
+        ` : ''}
+      `;
     }
 
     function existingVocabSet() {
@@ -667,6 +792,7 @@ window.LexiApp.views = window.LexiApp.views || {};
             ` : ''}
 
             ${(showAllChaps || lessonChapTab === 'overview') ? `
+              ${renderMasteryOverviewBlock(lesson.id)}
               <section class="emb-page-section" id="emb-sec-overview">
                 <h3 class="emb-page-section-title">1. Tóm tắt Bản chất Hoạt động (Under the hood) &amp; Sơ đồ Trực quan</h3>
                 <p class="emb-page-prose focus-prose">${fmtRich(deep.mechanism)}</p>
@@ -808,6 +934,7 @@ window.LexiApp.views = window.LexiApp.views || {};
           ` : ''}
 
           ${showCheck ? `
+            ${renderMasteryAssessmentBlock(lesson.id)}
             <section class="emb-page-section">
               <h3 class="emb-page-section-title">7. Tự Kiểm Tra Nhanh &amp; Chuyển Sang Thực Hành Code Tay</h3>
               ${extra && extra.selfCheck ? `
@@ -1934,6 +2061,7 @@ window.LexiApp.views = window.LexiApp.views || {};
                 </div>
 
                 ${(showAllPcb || pcbChapTab === 'overview') ? `
+                  ${renderMasteryOverviewBlock(lv.id)}
                   <div class="pcb-why-box focus-prose" id="pcb-sec-why">
                     <strong>💡 ${fmtRich(lv.whyTitle)}</strong>
                     <div class="mt-1">${fmtRich(lv.whyText)}</div>
@@ -1997,6 +2125,7 @@ window.LexiApp.views = window.LexiApp.views || {};
                 ` : ''}
 
                 ${(showAllPcb || pcbChapTab === 'eda') ? `
+                  ${renderMasteryAssessmentBlock(lv.id)}
                   ${tb && tb.debugCase ? `
                     <section class="emb-tb-debug" id="pcb-sec-debug">
                       <strong class="text-sm">🔧 ${fmtRich(tb.debugCase.title)}</strong>
@@ -3073,6 +3202,33 @@ window.LexiApp.views = window.LexiApp.views || {};
             store.recordEmbeddedQuiz([qid], pct);
           }
           paint();
+        });
+      });
+
+      // v2.1 Mastery Map Graded Check & Cross-Link Navigation
+      container.querySelectorAll('[data-mastery-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-mastery-pick');
+          const oi = Number(btn.getAttribute('data-mastery-opt'));
+          masteryPicked[id] = oi;
+          paint();
+        });
+      });
+      container.querySelectorAll('[data-jump-route]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const route = btn.getAttribute('data-jump-route');
+          const tab = btn.getAttribute('data-jump-tab');
+          const calcId = btn.getAttribute('data-jump-calc');
+          const debugId = btn.getAttribute('data-jump-debug');
+          const projectId = btn.getAttribute('data-jump-proj');
+          const topicId = btn.getAttribute('data-jump-topic');
+          const navParams = {};
+          if (tab) navParams.tab = tab;
+          if (calcId) navParams.calcId = calcId;
+          if (debugId) navParams.debugId = debugId;
+          if (projectId) navParams.projectId = projectId;
+          if (topicId) navParams.topicId = topicId;
+          if (window.LexiApp.navigate) window.LexiApp.navigate(route, navParams);
         });
       });
     }

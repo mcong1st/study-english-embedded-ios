@@ -247,6 +247,7 @@ window.LexiApp.components = window.LexiApp.components || {};
                 <div class="flex-col gap-1">
                   <div class="flex items-center gap-1 flex-wrap">
                     <span class="badge badge-blue">${getTypeLabel(cur)}</span>
+                    ${cur.cognitiveLevel ? `<span class="badge" style="background:rgba(99,102,241,0.14);color:#6366f1;font-weight:700;">${esc(cur.cognitiveLevel)}</span>` : ''}
                     <span class="badge badge-cyan">${esc(cur.domain)}</span>
                     <span class="badge badge-amber">${esc(cur.difficulty)}</span>
                     ${curAttempt && curAttempt.passed ? '<span class="badge badge-green">✓ Đã đạt</span>' : ''}
@@ -275,6 +276,7 @@ window.LexiApp.components = window.LexiApp.components || {};
                     <ul style="margin:0.35rem 0 0;padding-left:1.15rem;line-height:1.6;">
                       ${(cur.derivation || []).map((line) => `<li>${renderCodeBlocks(line)}</li>`).join('')}
                     </ul>
+                    ${cur.commonWrongApproaches ? `<div class="mt-2" style="color:#b45309;"><strong>⚠ Sai lầm phổ biến cần tránh:</strong> ${renderCodeBlocks(cur.commonWrongApproaches)}</div>` : ''}
                     <div class="text-muted mt-2"><strong>📚 Nguồn chuẩn:</strong> ${esc(cur.ref || '')}</div>
                   </div>
                 </div>

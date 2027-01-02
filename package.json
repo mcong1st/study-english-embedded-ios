@@ -1,8 +1,8 @@
 {
   "name": "study-english-embedded-ios",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Study Master Academy v2.0 — Offline iOS WKWebView & Windows Portable App (English A0->8.5 + Embedded + PCB Design)",
+  "description": "Study Master Academy v2.1 — Offline iOS WKWebView & Windows Portable App (Professional Embedded, PCB & Engineering English Mastery)",
   "scripts": {
     "cap:sync": "npx cap sync ios"
   },

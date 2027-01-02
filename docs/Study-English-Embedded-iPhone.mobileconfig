@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>FullScreen</key>
+      <true/>
+      <key>Icon</key>
+      <data>
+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
+dE7XNbd0AAAAAElFTkSuQmCC
+      </data>
+      <key>IgnoreManifestScope</key>
+      <false/>
+      <key>IsRemovable</key>
+      <true/>
+      <key>Label</key>
+      <string>Study EN·EMB</string>
+      <key>PayloadDescription</key>
+      <string>Cài ứng dụng toàn màn hình Học Tiếng Anh &amp; Lập trình Nhúng trên iPhone</string>
+      <key>PayloadDisplayName</key>
+      <string>Study EN · EMB (Web App)</string>
+      <key>PayloadIdentifier</key>
+      <string>vn.studyenglish.embedded.webclip</string>
+      <key>PayloadType</key>
+      <string>com.apple.webClip.managed</string>
+      <key>PayloadUUID</key>
+      <string>68B3A370-331D-5DAF-A8CD-3D4317FB27FB</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Precomposed</key>
+      <true/>
+      <key>URL</key>
+      <string>https://study-english-vn.netlify.app/</string>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>Hồ sơ cài biểu tượng App Study English &amp; Embedded (Tiếng Anh A0-&gt;IELTS + Kỹ thuật Nhúng A-&gt;B) trực tiếp lên Màn hình chính iPhone (học toàn màn hình &amp; offline, không hết hạn 7 ngày).</string>
+  <key>PayloadDisplayName</key>
+  <string>Study EN · EMB (iPhone App)</string>
+  <key>PayloadIdentifier</key>
+  <string>vn.studyenglish.embedded.profile</string>
+  <key>PayloadOrganization</key>
+  <string>Study English &amp; Embedded Tutor</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>937D0ABC-0A1E-56CB-AB96-0B311A9854AA</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

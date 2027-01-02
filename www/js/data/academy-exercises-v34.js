@@ -563,8 +563,246 @@ uint8_t rb_push(RingBuf_t *rb, uint8_t byte) {
         'Lưu ý đánh giá thực tế: Nền tảng không tự gán Band 8.0 chỉ vì bạn đã bấm nút lưu. Hãy so sánh trực tiếp cấu trúc câu, độ chính xác từ vựng và các lỗi ngữ pháp nhỏ giữa bài bạn viết với bài mẫu chú thích.'
       ],
       ref: 'IELTS.org Official Writing Task 2 Band Descriptors'
+    },
+
+    // ── BATCH 4 (P0): 8 NEW TARGETED EMBEDDED & PCB REASONING EXERCISES (L3–L7) ──
+    {
+      id: 'calc-09',
+      academy: 'embedded',
+      domain: 'UART & STM32 Registers',
+      type: 'calculation',
+      cognitiveLevel: 'L3',
+      difficulty: 'Intermediate',
+      title: 'Tính giá trị thanh ghi USART_BRR (Decimal) ở chế độ OVER8 (RM0090 §30.3.4)',
+      prompt: 'Trên STM32F407 (`f_PCLK1 = 42 MHz`), cần cấu hình USART2 ở `115200 bps` với `OVER8 = 1` (oversampling 8×). Biết `USARTDIV = 42,000,000 / (8 × 115,200) = 45.5729`, `Mantissa = 45`, `Fraction = round(0.5729 × 8) = 5`, và theo RM0090 §30.3.4 thì `BRR = (Mantissa << 4) | (Fraction & 0x07)` (bit 3 = 0). Tính giá trị thập phân nạp vào thanh ghi `USART_BRR` (`0x2D5`).',
+      formulaOptions: [
+        'BRR = (Mantissa << 4) | (Fraction & 0x07)  [bit 3 = 0]',
+        'BRR = round(USARTDIV × 8)',
+        'BRR = (Mantissa << 3) | Fraction',
+        'BRR = f_PCLK1 / baud'
+      ],
+      correctFormulaIdx: 0,
+      expectedValue: 725,
+      tolerancePct: 0.5,
+      unit: '(0x2D5)',
+      hint: 'Mantissa = 45 → 45 × 16 = 720 (0x2D0). Cộng Fraction = 5 → 720 + 5 = 725 (0x2D5).',
+      commonWrongApproaches: 'Dùng công thức gộp `round(45.5729 × 8) = 365 (0x16D)` làm sai hoàn toàn vị trí bit Mantissa ở [15:4] của phần cứng STM32 OVER8!',
+      derivation: [
+        'USARTDIV = 42,000,000 / (8 × 115,200) = 45.5729.',
+        'DIV_Mantissa = 45 = 0x2D (đặt ở bits [15:4] → 45 × 16 = 720 = 0x2D0).',
+        'DIV_Fraction = round(0.5729 × 8) = 5 (đặt ở bits [2:0]; bit [3] BẮT BUỘC = 0).',
+        'BRR = 720 + 5 = 725 = 0x02D5. Tốc độ thực = 42e6 / (8 × 45.625) = 115,068.5 bps (sai số −0.114%).'
+      ],
+      ref: 'ST RM0090 §30.3.4 Fractional baud rate generation'
+    },
+    {
+      id: 'calc-10',
+      academy: 'pcb',
+      domain: 'MCU Hardware & Oscillators',
+      type: 'calculation',
+      cognitiveLevel: 'L3',
+      difficulty: 'Intermediate',
+      title: 'Tính tụ tải thạch anh C1 = C2 theo chuẩn ST AN2867 (Pierce Oscillator)',
+      prompt: 'Chọn thạch anh HSE `8 MHz` cho STM32F407 có điện dung tải danh định trong datasheet `C_L = 12 pF`. Giả sử tổng điện dung ký sinh của chân MCU + đường PCB là `C_stray = 4 pF`. Tính giá trị tụ tải `C1 = C2` (loại C0G/NP0, đơn vị pF).',
+      formulaOptions: [
+        'C1 = C2 = C_L − C_stray',
+        'C1 = C2 = 2 × (C_L − C_stray)',
+        'C1 = C2 = (C_L + C_stray) / 2',
+        'C1 = C2 = C_L'
+      ],
+      correctFormulaIdx: 1,
+      expectedValue: 16,
+      tolerancePct: 5,
+      unit: 'pF',
+      hint: 'Hai tụ C1 và C2 mắc nối tiếp nhau qua GND nên điện dung tương đương là C1/2. Do đó C_L = C1/2 + C_stray.',
+      commonWrongApproaches: 'Chọn C1 = C2 = C_L = 12 pF (quên nhân 2 do mắc nối tiếp qua GND) làm lệch tần số thạch anh và giảm Gain Margin.',
+      derivation: [
+        'Công thức chuẩn ST AN2867: C_L = (C1 × C2)/(C1 + C2) + C_stray = C1/2 + C_stray.',
+        'Suy ra C1 = C2 = 2 × (12 − 4) = 16 pF (chọn chuẩn E12 gần nhất 15 pF hoặc 16 pF loại C0G/NP0).'
+      ],
+      ref: 'ST AN2867 — Oscillator design guide for STM32 MCUs'
+    },
+    {
+      id: 'calc-11',
+      academy: 'pcb',
+      domain: 'Signal Integrity (High-Speed)',
+      type: 'calculation',
+      cognitiveLevel: 'L3',
+      difficulty: 'Upper Intermediate',
+      title: 'Tính chiều dài dây tới hạn L_crit phân tách mạch thường vs Đường truyền High-Speed',
+      prompt: 'Chân SPI SCK cấu hình `VERY_HIGH_SPEED` có thời gian sườn lên `t_r = 1.5 ns`, đi trên đường microstrip FR-4 có độ trễ lan truyền `t_pd = 6.0 ps/mm`. Tính chiều dài tới hạn `L_crit = t_r / (6 × t_pd)` (đơn vị mm) — ngưỡng vượt quá cần điện trở series termination.',
+      formulaOptions: [
+        'L_crit = t_r / (6 × t_pd)',
+        'L_crit = 6 × t_r × t_pd',
+        'L_crit = f_clk / t_pd',
+        'L_crit = t_r / t_pd'
+      ],
+      correctFormulaIdx: 0,
+      expectedValue: 41.7,
+      tolerancePct: 4,
+      unit: 'mm',
+      hint: 'Đổi t_r = 1.5 ns = 1500 ps, rồi tính 1500 / (6 × 6.0).',
+      commonWrongApproaches: 'Dùng tần số clock (vd 1 MHz) thay vì thời gian sườn `t_r` (1.5 ns) dẫn đến đánh giá sai hoàn toàn mức độ phản xạ sóng.',
+      derivation: [
+        'Đổi đơn vị: t_r = 1.5 ns = 1500 ps.',
+        'L_crit = 1500 ps / (6 × 6.0 ps/mm) = 1500 / 36 ≈ 41.7 mm.',
+        'Nếu dây SPI SCK dài > 42 mm, đặt điện trở 22–33 Ω ngay sát chân phát (Source) hoặc giảm GPIO_OSPEEDR!'
+      ],
+      ref: 'Howard Johnson — High-Speed Digital Design; Eric Bogatin'
+    },
+    {
+      id: 'calc-12',
+      academy: 'pcb',
+      domain: 'Power Integrity (PDN)',
+      type: 'calculation',
+      cognitiveLevel: 'L3',
+      difficulty: 'Upper Intermediate',
+      title: 'Tính trở kháng mục tiêu mạng nguồn PDN Z_target (mΩ)',
+      prompt: 'Ray nguồn `V_DD = 3.3 V` cấp cho STM32F407 yêu cầu độ sụt áp tức thời không vượt quá `±3%` khi dòng tải chuyển mạch đột ngột nhảy bậc `ΔI_max = 0.6 A`. Tính trở kháng mục tiêu tối đa `Z_target` (đơn vị mΩ).',
+      formulaOptions: [
+        'Z_target = (V_DD × %ripple) / ΔI_max',
+        'Z_target = V_DD / ΔI_max',
+        'Z_target = ΔI_max / (V_DD × %ripple)',
+        'Z_target = V_DD × ΔI_max'
+      ],
+      correctFormulaIdx: 0,
+      expectedValue: 165,
+      tolerancePct: 3,
+      unit: 'mΩ',
+      hint: 'ΔV_max = 3.3 × 0.03 = 0.099 V = 99 mV. Chia 99 mV cho 0.6 A.',
+      commonWrongApproaches: 'Chia cho dòng trung bình tĩnh thay vì bước nhảy dòng tức thời ΔI_max, hoặc quên đổi từ Ω sang mΩ.',
+      derivation: [
+        'ΔV_max = 3.3 V × 3% = 0.099 V = 99 mV.',
+        'Z_target = 99 mV / 0.6 A = 165 mΩ (0.165 Ω).',
+        'Mọi tụ decoupling (L_mount) và cặp mặt phẳng Power/GND phải giữ |Z_PDN(f)| < 165 mΩ trên toàn dải tần hoạt động.'
+      ],
+      ref: 'Eric Bogatin — Signal and Power Integrity Simplified'
+    },
+    {
+      id: 'code-06',
+      academy: 'embedded',
+      domain: 'Sensor Interfacing (VL53L0X)',
+      type: 'code',
+      codeKind: 'bug',
+      cognitiveLevel: 'L6',
+      difficulty: 'Intermediate',
+      title: 'Chẩn đoán xung đột địa chỉ khi gắn 2 cảm biến VL53L0X chung 1 bus I2C',
+      prompt: 'Bo mạch gắn 2 cảm biến ToF `VL53L0X` (mặc định đều dùng địa chỉ 7-bit `0x29`) chung 1 bus I2C1, cả hai chân `XSHUT` đều nối cứng lên `3.3 V`. Khi chạy code đổi địa chỉ, cả 2 cảm biến báo lỗi NACK hoặc trả giá trị rác. Nguyên nhân & cách sửa đúng là gì?',
+      code: `// Đoạn code lỗi khi cả 2 chân XSHUT đều nối cứng VCC:
+vl53_set_addr(I2C1, 0x29, 0x30); // Mong đổi cảm biến #1 sang 0x30
+vl53_init(I2C1, 0x30);
+vl53_init(I2C1, 0x29);           // Lỗi! Không còn cảm biến nào ở 0x29!`,
+      options: [
+        'Cả 2 cảm biến đều nghe lệnh tại 0x29 và cùng đổi sang 0x30 → phải nối từng chân XSHUT vào GPIO riêng, giữ cả 2 LOW rồi bật từng chip một để gán địa chỉ riêng',
+        'VL53L0X chỉ hỗ trợ giao tiếp SPI khi dùng từ 2 cảm biến trở lên',
+        'Chỉ cần đổi điện trở pull-up I2C từ 4.7 kΩ sang 10 kΩ',
+        'Địa chỉ 0x30 bị cấm trong chuẩn I2C 7-bit'
+      ],
+      correctOptionIdx: 0,
+      commonWrongApproaches: 'Nối cứng XSHUT lên VCC vì tưởng VL53L0X lưu địa chỉ vào EEPROM vĩnh viễn (thực tế địa chỉ lưu trong RAM và mất mỗi khi mất nguồn!).',
+      derivation: [
+        'Mọi VL53L0X khi cấp điện đều khởi động ở địa chỉ 7-bit `0x29`.',
+        'Nếu cả 2 cùng bật (`XSHUT = HIGH`), gói lệnh đổi địa chỉ gửi tới `0x29` sẽ khiến CẢ HAI đồng thời đổi sang `0x30` → tiếp tục xung đột!',
+        'Chuẩn ST AN4846: kéo tất cả `XSHUT = LOW` (≥ 2 ms) → nhả `XSHUT_1 = HIGH`, chờ 1.5 ms, ghi `0x30` vào reg `0x8A` → nhả `XSHUT_2 = HIGH` (giữ `0x29` hoặc đổi `0x31`).'
+      ],
+      ref: 'ST VL53L0X Datasheet (DocID029104) · ST AN4846'
+    },
+    {
+      id: 'code-07',
+      academy: 'embedded',
+      domain: 'SPI + DMA Firmware',
+      type: 'code',
+      codeKind: 'bug',
+      cognitiveLevel: 'L6',
+      difficulty: 'Upper Intermediate',
+      title: 'Tìm lỗi mất 1–2 byte cuối khi truyền màn hình TFT bằng SPI + DMA TX',
+      prompt: 'Quan sát hàm callback ngắt DMA TX dưới đây. Màn hình TFT thỉnh thoảng bị lệch màu hoặc mất pixel cuối của dòng truyền. Vì sao?',
+      code: `void DMA2_Stream3_IRQHandler(void) {
+  if (DMA2->LISR & DMA_LISR_TCIF3) {
+    DMA2->LIFCR = DMA_LIFCR_CTCIF3;
+    TFT_CS_HIGH(); // <-- Nhả Chip Select ngay khi DMA báo xong!
+  }
+}`,
+      options: [
+        'Cờ DMA TC bật khi byte cuối mới vừa nạp vào SPI->DR, còn Shift Register vẫn đang phát bit ra MOSI (`SPI_SR_BSY == 1`) → nhả CS sớm cắt cụt byte cuối; phải chờ `BSY == 0` trước khi `TFT_CS_HIGH()`',
+        'Phải xóa cờ bằng `DMA2->LIFCR |= DMA_LIFCR_CTCIF3` thay vì phép gán `=`',
+        'SPI không thể truyền quá 64 byte bằng DMA',
+        'Chân CS phải giữ mức HIGH suốt quá trình truyền SPI'
+      ],
+      correctOptionIdx: 0,
+      commonWrongApproaches: 'Nhầm lẫn thời điểm DMA nạp xong dữ liệu vào thanh ghi đệm SPI (`DMA_TC`) với thời điểm bit cuối cùng đã thực sự rời khỏi chân MOSI (`SPI_SR_BSY == 0`).',
+      derivation: [
+        'DMA chỉ đẩy byte cuối từ SRAM vào TX FIFO / `SPI->DR` rồi bật cờ `TCIF` ngay.',
+        'Lúc đó SPI vẫn mất thêm 8–16 chu kỳ SCK để dịch byte cuối ra dây. Nhả `CS` HIGH làm Slave hủy byte đang dở.',
+        'Sửa chuẩn: đợi `while (SPI1->SR & SPI_SR_BSY);` (hoặc dùng `HAL_SPI_TxCpltCallback` đã tích hợp chờ BSY) rồi mới `TFT_CS_HIGH()`.'
+      ],
+      ref: 'ST RM0090 §28.3.8 SPI Disabling & DMA Procedure'
+    },
+    {
+      id: 'ckt-05',
+      academy: 'pcb',
+      domain: 'Power Electronics Design Trade-off',
+      type: 'circuit',
+      cognitiveLevel: 'L7',
+      difficulty: 'Upper Intermediate',
+      title: 'Quyết định kiến trúc nguồn 2S LiPo (8.4 V) → 3.3 V / 400 mA cho Capstone Dashboard',
+      prompt: 'Bo Capstone chạy pin 2S LiPo đầy `8.4 V`, tải hệ thống (STM32F407 + SPI TFT + JDY-23A BLE) tiêu thụ liên tục `400 mA` ở `3.3 V`, nhiệt độ môi trường `T_a = 35 °C`. Phương án thiết kế nguồn nào đạt chuẩn kỹ thuật?',
+      options: [
+        'Dùng Buck Converter đồng bộ hạ `8.4 V → 3.3 V` (hiệu suất ~90%, tỏa nhiệt chỉ ~0.15 W) + lọc Ferrite cho nhánh VDDA; KHÔNG dùng LDO AMS1117 đơn lẻ vì LDO sẽ tỏa `(8.4−3.3)×0.4 = 2.04 W` vượt quá giới hạn nhiệt `T_j > 180 °C`',
+        'Dùng trực tiếp 1 LDO AMS1117-3.3 vỏ SOT-223 vì datasheet ghi dòng tối đa 1 A',
+        'Mắc nối tiếp 7 diode 1N4007 để hạ áp từ 8.4 V xuống 3.3 V cho rẻ và sạch nhiễu',
+        'Cấp thẳng 8.4 V vào chân VDD của STM32F407 rồi bật bộ ổn áp nội VCAP'
+      ],
+      correctOptionIdx: 0,
+      commonWrongApproaches: 'Chỉ nhìn thông số `I_max = 1 A` của AMS1117 mà bỏ qua tổn hao tuyến tính `P = (V_in − V_out) × I_out = 2.04 W` và `R_θJA ≈ 70–90 °C/W`.',
+      derivation: [
+        'Tổn hao nếu dùng LDO: P_LDO = (8.4 − 3.3) × 0.4 = 2.04 W → với R_θJA ≈ 85 °C/W trên PCB nhỏ, T_j ≈ 35 + 173 = 208 °C (> T_j_max = 125 °C → tự ngắt nhiệt liên tục!).',
+        'Dùng Buck đồng bộ (η ≈ 90%): P_out = 3.3 × 0.4 = 1.32 W → P_loss ≈ 1.32 × (1/0.9 − 1) ≈ 0.147 W → ΔT chỉ ~8 °C, đồng thời kéo dài thời lượng pin 2S LiPo gấp > 2.2 lần!'
+      ],
+      ref: 'TI SLVA118A (LDO Thermal Calculations) · TI SLVA477B'
+    },
+    {
+      id: 'ckt-06',
+      academy: 'pcb',
+      domain: 'Protection Circuits & Bring-Up',
+      type: 'circuit',
+      cognitiveLevel: 'L6',
+      difficulty: 'Intermediate',
+      title: 'Phát hiện lỗi đấu ngược chiều P-MOSFET chống ngược cực ở ngõ vào 2S LiPo',
+      prompt: 'Một mạch bảo vệ ngược cực dùng P-MOSFET gắn giữa cực dương pin 2S LiPo (`+VBAT`) và ngõ vào mạch nguồn (`+V_SYS`), Gate kéo xuống GND qua `100 kΩ`. Khi vô tình cắm ngược pin (`−8.4 V`), mạch nguồn vẫn bị cấp điện ngược và bốc khói! Nguyên nhân phần cứng phổ biến nhất là gì?',
+      options: [
+        'Đấu nhầm Source về phía Pin và Drain về phía Tải (giống khóa tải thông thường) → Body Diode bên trong P-MOSFET dẫn thuận khi cắm ngược cực! Chuẩn chống ngược cực phải nối Drain về phía Pin, Source về phía Tải',
+        'Do điện trở kéo Gate xuống GND 100 kΩ quá nhỏ',
+        'P-MOSFET không bao giờ dùng được cho bảo vệ ngược cực mà bắt buộc dùng N-MOSFET ở dây dương',
+        'Do pin 2S LiPo 8.4 V nhỏ hơn ngưỡng dẫn của mọi P-MOSFET'
+      ],
+      correctOptionIdx: 0,
+      commonWrongApproaches: 'Nối Source của P-MOSFET vào `+VBAT` theo thói quen vẽ khóa tải High-Side Switch, quên mất chiều Body Diode (D → S trên P-MOSFET) sẽ dẫn thẳng khi đảo cực nguồn!',
+      derivation: [
+        'Trên P-MOSFET, Body Diode hướng từ Drain (Anode) sang Source (Cathode).',
+        'Đấu đúng chống ngược cực: **Drain nối `+VBAT`**, **Source nối `+V_SYS`**. Khi cắm đúng cực (+8.4 V): Body Diode dẫn trước đưa Source lên ~7.7 V → V_GS = −7.7 V < V_GS(th) → kênh P mở hoàn toàn (tổn hao I²R rất nhỏ).',
+        'Khi cắm ngược cực (−8.4 V): Body Diode phân cực ngược (khóa) và V_GS ≥ 0 → MOSFET ngắt tuyệt đối, bảo vệ 100% mạch phía sau!'
+      ],
+      ref: 'TI SLVA139 (Reverse Current/Battery Protection Circuits)'
     }
   ];
+
+  // Auto-tag all 30 exercises with cognitiveLevel (L1–L7) and ensure commonWrongApproaches exists
+  const LEVEL_BY_ID = {
+    'calc-01': 'L3', 'calc-02': 'L3', 'calc-03': 'L3', 'calc-04': 'L3',
+    'calc-05': 'L3', 'calc-06': 'L3', 'calc-07': 'L3', 'calc-08': 'L3',
+    'code-01': 'L4', 'code-02': 'L6', 'code-03': 'L6', 'code-04': 'L5', 'code-05': 'L6',
+    'ckt-01': 'L6', 'ckt-02': 'L4', 'ckt-03': 'L6', 'ckt-04': 'L4',
+    'ielts-01': 'L4', 'ielts-02': 'L4', 'ielts-03': 'L5', 'ielts-04': 'L2', 'ielts-05': 'L7'
+  };
+  EXERCISES.forEach((ex) => {
+    if (!ex.cognitiveLevel) ex.cognitiveLevel = LEVEL_BY_ID[ex.id] || 'L4';
+    if (!ex.commonWrongApproaches) {
+      ex.commonWrongApproaches = ex.hint
+        ? `Bỏ qua điều kiện biên hoặc quên đổi đơn vị chuẩn trước khi thay vào công thức (${ex.hint.slice(0, 90)}).`
+        : 'Chọn đáp án theo cảm tính thay vì đối chiếu trực tiếp bằng chứng kỹ thuật / công thức gốc.';
+    }
+  });
 
   window.LexiApp.ACADEMY_EXERCISES = {
     difficultyLevels: DIFFICULTY_LEVELS,

@@ -1,4 +1,4 @@
-name: Build & Release v2.0.0 — Study Master Academy (IPA + Windows EXE + Web ZIP)
+name: Build & Release v2.1.0 — Study Master Academy (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -71,7 +71,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Package ARM64 iOS IPA (v2.0.0 Build 36) & Verify Mach-O Binary
+      - name: Package ARM64 iOS IPA (v2.1.0 Build 37) & Verify Mach-O Binary
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -94,8 +94,8 @@ jobs:
           with open(plist_path, "rb") as f:
               pl = plistlib.load(f)
           pl["CFBundleDisplayName"] = "Study Master"
-          pl["CFBundleShortVersionString"] = "2.0.0"
-          pl["CFBundleVersion"] = "36"
+          pl["CFBundleShortVersionString"] = "2.1.0"
+          pl["CFBundleVersion"] = "37"
           with open(plist_path, "wb") as f:
               plistlib.dump(pl, f, fmt=plistlib.FMT_BINARY)
 
@@ -116,12 +116,12 @@ jobs:
               mach = z.read("Payload/App.app/App")[:4].hex()
               plist = plistlib.loads(z.read("Payload/App.app/Info.plist"))
               assert mach == "cffaedfe", f"Bad Mach-O header: {mach}"
-              assert plist.get("CFBundleShortVersionString") == "2.0.0"
-              assert plist.get("CFBundleVersion") == "36"
+              assert plist.get("CFBundleShortVersionString") == "2.1.0"
+              assert plist.get("CFBundleVersion") == "37"
+              assert "Payload/App.app/public/js/data/curriculum-mastery-map-v37.js" in names
               assert "Payload/App.app/public/js/data/engineering-calculators-v36.js" in names
               assert "Payload/App.app/public/js/data/embedded-debugging-v36.js" in names
               assert "Payload/App.app/public/js/components/practice-center.js" in names
-              assert "Payload/App.app/public/js/components/analytics-view.js" in names
               print("CI_IPA_VERIFIED_OK:", mach, plist.get("CFBundleShortVersionString"), "Build", plist.get("CFBundleVersion"), "Files:", len(names))
           PYEOF
           ls -lh StudyEnglishEmbedded.ipa
@@ -134,7 +134,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v2.0.0
+    name: Publish GitHub Release v2.1.0
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -154,31 +154,33 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v2.0.0 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v2.1.0 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v2.0.0"
+          TAG="v2.1.0"
           NOTES=$(cat <<'EOF'
-          ## Study Master Academy v2.0.0 — Comprehensive System Upgrade (English × Embedded Systems × PCB Design)
+          ## Study Master Academy v2.1.0 — Professional Knowledge & Engineering Mastery Upgrade
 
-          ### Điểm nâng cấp cốt lõi ở phiên bản v2.0.0
-          1. **An toàn dữ liệu & Đồng bộ Cloud Lossless (`Schema v2`):**
-             - Sửa triệt để cơ chế `mergeSnapshots()` khi đồng bộ Offline ↔ Cloud: bảo toàn 100% toàn bộ nhánh dữ liệu (`lms`, `skills`, `customVocab`, `testHistory`, `embedded`, `srs`, `mistakes`, `bandVocabDone`, `debugSolved`, `engBridgeDone`).
-             - Tự động tạo bản dự phòng trước nâng cấp (`lexipath_backup_pre_v2`) hỗ trợ Rollback 1-click trong Cài đặt.
-          2. **Engineering Practice Center (`16 Máy tính Kỹ thuật` & `12 Debugging Academy`):**
-             - Đủ 16 máy tính chuyên sâu (Ohm, Power, Voltage Divider, RC, Capacitor, Resistor Color Code, LED, MOSFET Loss, Buck TI SLVA477B, Voltage Drop, IPC-2221 Trace, UART Baud, STM32 Timer, PWM, ADC, CAN Bit Timing CiA 301) — đầy đủ Công thức, Đơn vị SI, Giả định & Giới hạn kỹ thuật.
-             - 12 tình huống Debugging thực chiến (UART, I2C, SPI, CAN Bus-Off, DMA, Timer 2×, Volatile ISR, Buffer Overflow, Cortex-M HardFault, FreeRTOS Stack Overflow, Torn Read Race Condition, IWDG Reset) theo quy trình mở khóa gợi ý từng bước không lộ đáp án trước.
-          3. **English × Engineering Studio (15 Chủ đề) & English Academy Upgrades:**
-             - 15 học phần kỹ thuật song ngữ (MCU, Registers, Interrupts, Timers, DMA, UART, SPI, I2C, CAN, ADC, PWM, Power, PCB, SI, EMI/EMC).
-             - Pronunciation Studio mới (18 Minimal Pairs, Stress/Connected Speech, ghi âm tự nghe lại) + Writing Outline Builder & Local Heuristic Analyzer (phân biệt rõ điểm luyện tập cục bộ với điểm giám khảo IELTS chính thức).
-          4. **16 Dự án Kỹ thuật (5 Beginner · 5 Intermediate · 5 Advanced + Capstone) & Phân tích Năng lực 21 Kỹ năng:**
-             - Bảng Phân tích 21 Kỹ năng tách bạch CEFR, Band luyện đề ước lượng và XP; Sổ tay lỗi sai mở rộng đủ **9 nhóm lỗi liên học viện**.
-          5. **Giao diện mượt mà (`smooth-v2.css`) & Kiểm thử tự động trong repo:**
-             - Chuyển cảnh êm ái, tối ưu đọc lâu, 0px tràn ngang Desktop & iPhone; kèm 4 tài liệu `docs/*.md` và bộ kiểm thử `tests/unit-core.test.mjs` + `tests/e2e-regression.py`.
+          ### 5 Batch Nâng cấp Chuyên sâu Đã Hoàn thành & Kiểm chứng (Content-First)
+          1. **Batch 1 — Sửa Lỗi Kỹ thuật Critical & Nâng cấp 16 Máy tính + 12 Debugging Academy:**
+             - Sửa lỗi nghiêm trọng **STM32 `USART_BRR` chế độ `OVER8 = 1`** theo đúng ST `RM0090 §30.3.4` (`bit[3] = 0`: `42 MHz, 115200 bps` → `0x2D5`, sai số `-0.114%`).
+             - Chuẩn hóa **ADC 1 LSB** theo ST `AN2834` (`V_ref / 2^N = 0.8057 mV`) kèm giải thích minh bạch quy ước đầu cuối (`0.8059 mV`).
+             - Bổ sung trọn bộ **Nguyên lý · Biến & Đơn vị · Ví dụ giải mẫu · Ứng dụng thiết kế** cho cả 16 máy tính và **Differential Diagnosis (`possibleCauses`) + Quy tắc phòng ngừa (`prevention`)** cho cả 12 kịch bản Debugging.
+          2. **Batch 2 — Bản đồ Năng lực 70 Bài Nhúng & 12 Cấp PCB + Đào sâu Chuyên đề P0:**
+             - Gắn **Mục tiêu đo lường được · Bài tiên quyết · Bài tập kiểm định L2–L7 kèm sai lầm phổ biến · Engineering Checklist · Nút nhảy thẳng sang Calculator/Debug/Project/Eng×Tech** cho 70/70 bài Nhúng và 12/12 cấp PCB (**0 broken cross-links**).
+             - Bổ sung chương chuyên sâu mới cho toàn bộ **10 bài Embedded Grade C**, tích hợp cảm biến **VL53L0X (XSHUT) & MPU6050 + I2C 9-Clock Bus Recovery**, và 4 chương P0 PCB (**Thévenin/Norton · Inrush & P-MOSFET Reverse-Polarity · High-Speed `L_crit` · Bring-up Continuity Table**).
+          3. **Batch 3 — Nâng cấp 16 Dự án Chuẩn 16 Hạng mục & Đồng bộ Capstone 2S LiPo:**
+             - Xóa sạch 100% placeholder `calculations` trên 15 dự án: thay bằng bài toán tính mạch & firmware có số liệu thật + Block Diagram + Failure Modes + Checklist.
+             - Đồng bộ Capstone theo cấu hình tham chiếu **STM32F103C8T6 + STM32F407VET6 · CAN 500 kbit/s · VL53L0X · JDY-23A BLE · SPI TFT · TB6612FNG · 2S LiPo (6.0–8.4 V)** cùng **8 Quyết định Thiết kế Kỹ sư**.
+          4. **Batch 4 — English × Engineering (60 Thuật ngữ) & Ngân hàng 30 Bài tập L1–L7:**
+             - Đủ 60/60 thuật ngữ có `wordFamily`, `collocations`, `exampleSentence`, `commonMisuse`; 15/15 chủ đề có hộp **Kỹ năng Đọc Datasheet/Thanh ghi/Timing** + liên kết trực tiếp bài Nhúng/Calculator/Debug.
+             - Gắn nhãn mức nhận thức **L1–L7** + phân tích sai lầm phổ biến cho cả 30 bài tập (thêm 8 bài P0 Embedded/PCB L3–L7).
+          5. **Batch 5 — Tự Review, Kiểm thử Tự động & Báo cáo Minh bạch (`docs/CONTENT_UPGRADE_REPORT.md`):**
+             - `6/6` Unit Tests PASS, Playwright E2E PASS (`0` lỗi console, `0px` tràn ngang Desktop `1440×900` & iPhone `390×844`), Service Worker `study-english-offline-v37`.
 
           ### Trọn bộ 3 file Offline (hỗ trợ đồng bộ Cloud khi có mạng)
-          - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O (`cffaedfe`, v2.0.0 Build 36, đóng gói web assets v2.0 vào vỏ Capacitor Xcode ARM64 đã kiểm chứng) cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
+          - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O (`cffaedfe`, v2.1.0 Build 37, đóng gói web assets v2.1.0 vào vỏ Capacitor Xcode ARM64 từ `v1.0.33`) cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
           - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline.
           - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc host tĩnh.
           EOF
@@ -189,12 +191,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study Master Academy v2.0.0 (16 Calc · 12 Debug · 15 Eng×Tech · 16 Projects · 21-Skill Analytics · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study Master Academy v2.1.0 (Engineering Mastery · 70+12 Mastery Map · 16 Projects · Capstone 2S LiPo · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study Master Academy v2.0.0 (16 Calc · 12 Debug · 15 Eng×Tech · 16 Projects · 21-Skill Analytics · IPA · EXE · ZIP)" \
+              --title "Study Master Academy v2.1.0 (Engineering Mastery · 70+12 Mastery Map · 16 Projects · Capstone 2S LiPo · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi

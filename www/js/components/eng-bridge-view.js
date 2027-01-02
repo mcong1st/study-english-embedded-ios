@@ -40,17 +40,20 @@ window.LexiApp.views = window.LexiApp.views || {};
         bodyHtml = `
           <div class="flex-col gap-4">
             <div>
-              <div class="text-xs font-semibold text-muted mb-2">1. TỪ VỰNG KỸ THUẬT CỐT LÕI (BẤM LOA ĐỂ NGHE PHÁT ÂM CHUẨN)</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+              <div class="text-xs font-semibold text-muted mb-2">1. TỪ VỰNG KỸ THUẬT CỐT LÕI (WORD FAMILY · COLLOCATIONS · VÍ DỤ · LỖI DÙNG SAI)</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
                 ${cur.techVocab.map((v) => `
-                  <div class="card card-muted" style="padding:10px 12px;">
+                  <div class="card card-muted flex-col gap-1" style="padding:11px 13px;">
                     <div class="flex items-center justify-between gap-2">
                       <strong>${esc(v.word)}</strong>
-                      <button type="button" class="btn btn-sm btn-ghost" data-ee-speak="${esc(v.word)}">🔊</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-ee-speak="${esc(v.word)}" title="Nghe phát âm">🔊</button>
                     </div>
-                    <div class="mono text-xs text-muted">${esc(v.ipa)}</div>
+                    <div class="mono text-xs text-muted">${esc(v.ipa)}${v.wordFamily ? ` · ${esc(v.wordFamily)}` : ''}</div>
                     <div class="text-xs mt-1"><strong>EN:</strong> ${esc(v.en)}</div>
                     <div class="text-xs text-muted"><strong>VN:</strong> ${esc(v.vi)}</div>
+                    ${v.collocations && v.collocations.length ? `<div class="text-xs"><strong>Collocations:</strong> ${v.collocations.map((c) => `<span class="badge" style="font-size:0.68rem;margin:1px 2px;">${esc(c)}</span>`).join('')}</div>` : ''}
+                    ${v.exampleSentence ? `<div class="text-xs" style="line-height:1.5;color:var(--ink-primary);" lang="en"><em>"${esc(v.exampleSentence)}"</em></div>` : ''}
+                    ${v.commonMisuse ? `<div class="text-xs" style="color:#b45309;line-height:1.45;">⚠ ${esc(v.commonMisuse)}</div>` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -63,9 +66,21 @@ window.LexiApp.views = window.LexiApp.views || {};
               </div>
               <p style="margin:0;font-size:0.96rem;line-height:1.68;color:var(--ink-primary);" lang="en">${esc(cur.excerptEn)}</p>
               <p class="text-sm text-muted" style="margin:4px 0 0;line-height:1.6;">🇻🇳 ${esc(cur.excerptVi)}</p>
-              <div class="text-xs text-muted mt-1">
-                📚 <strong>Tài liệu gốc nhà sản xuất:</strong>
-                <a href="${esc(cur.docUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);text-decoration:underline;">${esc(cur.docRef)} ↗</a>
+              ${cur.datasheetReadingNote ? `
+                <div class="pcb-why-box text-xs mt-1" style="line-height:1.6;">
+                  <strong>📐 Kỹ năng Đọc Datasheet / Thanh ghi / Timing Diagram:</strong> ${esc(cur.datasheetReadingNote)}
+                </div>
+              ` : ''}
+              <div class="flex items-center justify-between flex-wrap gap-2 mt-1">
+                <div class="text-xs text-muted">
+                  📚 <strong>Tài liệu gốc nhà sản xuất:</strong>
+                  <a href="${esc(cur.docUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-primary);text-decoration:underline;">${esc(cur.docRef)} ↗</a>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  ${cur.relatedLesson ? `<button type="button" class="btn btn-sm btn-ghost" data-ee-jump-lesson="${esc(cur.relatedLesson)}">📖 Bài Nhúng ${esc(cur.relatedLesson)}</button>` : ''}
+                  ${cur.relatedCalc ? `<button type="button" class="btn btn-sm btn-ghost" data-ee-jump-calc="${esc(cur.relatedCalc)}">🧮 Mở Máy tính</button>` : ''}
+                  ${cur.relatedDebug ? `<button type="button" class="btn btn-sm btn-ghost" data-ee-jump-debug="${esc(cur.relatedDebug)}">🛠 Mở Case Debug</button>` : ''}
+                </div>
               </div>
             </div>
 
@@ -197,6 +212,15 @@ window.LexiApp.views = window.LexiApp.views || {};
       }));
       container.querySelectorAll('[data-ee-speak]').forEach((b) => b.addEventListener('click', () => {
         if (window.LexiApp.speech) window.LexiApp.speech.speak(b.getAttribute('data-ee-speak'));
+      }));
+      container.querySelectorAll('[data-ee-jump-lesson]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('embedded', { tab: 'roadmap', lessonId: b.getAttribute('data-ee-jump-lesson') });
+      }));
+      container.querySelectorAll('[data-ee-jump-calc]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('practice', { tab: 'calculators', calcId: b.getAttribute('data-ee-jump-calc') });
+      }));
+      container.querySelectorAll('[data-ee-jump-debug]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('practice', { tab: 'debugging', debugId: b.getAttribute('data-ee-jump-debug') });
       }));
 
       const markRead = container.querySelector('#ee-mark-read');

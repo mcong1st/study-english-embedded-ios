@@ -464,14 +464,14 @@ window.LexiApp = window.LexiApp || {};
       id: 'uart-baud',
       group: 'MCU / Comm',
       icon: '📡',
-      title: '12. UART Baud Rate & Framing Error %',
-      formula: 'USARTDIV = f_PCLK / (OS × Baud)  |  Error% = |Baud_real − Baud_target| / Baud_target × 100%',
-      assumptions: 'Khung 8N1 (10 bit/khung), bộ chia fractional USART (STM32) lấy mẫu 16× hoặc 8×.',
-      limitations: 'Tổng sai số giữa bên phát + bên nhận (gồm cả sai số thạch anh/RC nội HSI ±1–2%) phải giữ dưới ~3% cho khung 10-bit để tránh Framing Error.',
+      title: '12. UART Baud Rate, STM32 BRR & Framing Error %',
+      formula: 'USARTDIV = f_PCLK / (OS × Baud)  |  OVER16: BRR=(M<<4)|F[3:0]  |  OVER8: BRR=(M<<4)|F[2:0] (bit 3 = 0)',
+      assumptions: 'Khung 8N1 (10 bit/khung), bộ chia USART chuẩn STM32F1/F4 (RM0090 §30.3.4). OVER16 dùng 4 bit phần lẻ; OVER8 dùng 3 bit phần lẻ BRR[2:0] và bit BRR[3] luôn bằng 0.',
+      limitations: 'Tổng sai số giữa bên phát + bên nhận (bao gồm sai số thạch anh/HSI RC ±1–2%) phải < ~3% cho khung 10-bit để tránh Framing Error. Lưu ý dòng STM32G4/H7 có dạng BRR mới hơi khác khi OVER8.',
       inputs: [
-        { key: 'pclk_MHz', label: 'Clock ngoại vi f_PCLK', type: 'number', default: 72, step: '1', unit: 'MHz' },
+        { key: 'pclk_MHz', label: 'Clock ngoại vi f_PCLK', type: 'number', default: 42, step: '1', unit: 'MHz' },
         { key: 'baud', label: 'Tốc độ Baud mục tiêu', type: 'number', default: 115200, step: '9600', unit: 'bps' },
-        { key: 'os', label: 'Hệ số lấy mẫu (Oversampling)', type: 'select', default: '16', options: [{ value: '16', label: 'OVER16 (chuẩn, chống nhiễu tốt)' }, { value: '8', label: 'OVER8 (tốc độ cao)' }] }
+        { key: 'os', label: 'Hệ số lấy mẫu (Oversampling)', type: 'select', default: '16', options: [{ value: '16', label: 'OVER16 (chuẩn RM0090, chống nhiễu tốt)' }, { value: '8', label: 'OVER8 (tốc độ cao, BRR[3]=0)' }] }
       ],
       compute(v) {
         const pclk = pos(v.pclk_MHz, 'f_PCLK'); if (pclk.err) return { ok: false, error: pclk.err };
@@ -479,19 +479,24 @@ window.LexiApp = window.LexiApp || {};
         const os = Number(v.os) === 8 ? 8 : 16;
         const pclkHz = pclk.val * 1e6;
         const divIdeal = pclkHz / (os * baud.val);
-        const brrInt = Math.max(1, Math.round(divIdeal * os));
-        const actualBaud = pclkHz / brrInt;
+        const totalFracUnits = Math.max(1, Math.round(divIdeal * os));
+        const mantissa = Math.floor(totalFracUnits / os);
+        const frac = totalFracUnits % os;
+        // RM0090 §30.3.4: OVER16 packs (mantissa<<4)|frac[3:0]; OVER8 packs (mantissa<<4)|frac[2:0] with bit 3 = 0
+        const brrReg = (mantissa << 4) | (os === 8 ? (frac & 0x07) : (frac & 0x0F));
+        const divActual = mantissa + frac / os;
+        const actualBaud = pclkHz / (os * divActual);
         const errPct = (Math.abs(actualBaud - baud.val) / baud.val) * 100;
         const bytesPerSec = actualBaud / 10;
         return {
           ok: true,
           metrics: [
-            { label: 'Thanh ghi BRR (thập phân)', value: String(brrInt), unit: `0x${brrInt.toString(16).toUpperCase()}` },
+            { label: `STM32 USART_BRR (${os === 8 ? 'OVER8' : 'OVER16'})`, value: `0x${brrReg.toString(16).toUpperCase()}`, unit: `M=${mantissa}, F=${frac}/${os}` },
             { label: 'Baud thực tế', value: actualBaud.toFixed(1), unit: 'bps' },
             { label: 'Sai số Baud', value: errPct.toFixed(3), unit: '%', status: errPct > 2 ? 'warn' : 'ok' },
             { label: 'Thông lượng lý thuyết (8N1)', value: (bytesPerSec / 1024).toFixed(2), unit: 'KB/s' }
           ],
-          explanation: `Sai số bộ chia là ${errPct.toFixed(3)}% (${errPct <= 2 ? 'an toàn cho UART 8N1' : 'CAO > 2% — cần đổi tốc độ Baud hoặc clock thạch anh ngoài HSE'}).`
+          explanation: `USARTDIV lý tưởng = ${divIdeal.toFixed(4)} → nạp Mantissa = ${mantissa}, Fraction = ${frac}/${os} vào USART_BRR = 0x${brrReg.toString(16).toUpperCase()}${os === 8 ? ' (bit BRR[3] = 0 chuẩn RM0090 OVER8)' : ''}. Sai số ${errPct.toFixed(3)}% (${errPct <= 2 ? 'an toàn cho khung 8N1' : 'CAO > 2% — cần dùng thạch anh ngoài HSE hoặc đổi Baud'}).`
         };
       }
     },
@@ -513,7 +518,6 @@ window.LexiApp = window.LexiApp || {};
         const fHz = ft.val * 1e6;
         const totalTicks = Math.round(fHz / fu.val);
         if (totalTicks < 1) return { ok: false, error: 'Tần số mong muốn vượt quá f_TIM.' };
-        // Choose PSC so ARR fits nicely within 16-bit (<= 65535)
         const pscPlus1 = Math.max(1, Math.ceil(totalTicks / 65536));
         if (pscPlus1 > 65536) return { ok: false, error: 'Tần số quá thấp cho Timer 16-bit (vượt 65536×65536 ticks) — hãy dùng Timer 32-bit.' };
         const arrPlus1 = Math.max(1, Math.round(totalTicks / pscPlus1));
@@ -572,33 +576,35 @@ window.LexiApp = window.LexiApp || {};
       id: 'adc-resolution',
       group: 'MCU / Comm',
       icon: '📐',
-      title: '15. ADC Resolution, LSB & Ideal SNR',
-      formula: 'LSB = V_ref / (2^N − 1)  |  Code = round(V_in / LSB)  |  SNR_ideal = 6.02×N + 1.76 dB',
-      assumptions: 'ADC SAR lý tưởng đơn cực (0 .. V_ref), chưa tính sai số Offset, Gain, INL/DNL và nhiễu nguồn VDDA.',
-      limitations: 'Số bit hiệu dụng thực tế (ENOB) của ADC tích hợp trong MCU 12-bit thường đạt 10–11 bit do nhiễu số PCB và trở kháng nguồn tín hiệu.',
+      title: '15. ADC Resolution, LSB (ST AN2834) & Ideal SNR',
+      formula: 'LSB_SAR = V_ref / 2^N (chuẩn ST AN2834)  |  LSB_FS = V_ref / (2^N − 1)  |  SNR_ideal = 6.02×N + 1.76 dB',
+      assumptions: 'ADC SAR đơn cực (0 .. V_ref), chưa tính sai số Offset, Gain, INL/DNL và nhiễu nguồn VDDA. Chuẩn datasheet ST AN2834 định nghĩa 1 LSB = V_ref / 2^N (4096 bậc cho 12-bit, mã tối đa 4095 ứng với V_ref − 1 LSB).',
+      limitations: 'Số bit hiệu dụng thực tế (ENOB) của ADC tích hợp trong MCU 12-bit thường đạt 10–11 bit do nhiễu số PCB và trở kháng nguồn tín hiệu. Quy ước V_ref/(2^N−1) thường gặp trong công thức nội suy tuyến tính đầu cuối (chênh lệch ~0.024% ở 12-bit).',
       inputs: [
         { key: 'Vref', label: 'Điện áp tham chiếu V_ref', type: 'number', default: 3.3, step: '0.1', unit: 'V' },
-        { key: 'bits', label: 'Độ phân giải ADC', type: 'select', default: '12', options: [{ value: '8', label: '8-bit (255)' }, { value: '10', label: '10-bit (1023)' }, { value: '12', label: '12-bit (4095 · STM32)' }, { value: '16', label: '16-bit (65535)' }, { value: '24', label: '24-bit (Σ-Δ)' }] },
+        { key: 'bits', label: 'Độ phân giải ADC', type: 'select', default: '12', options: [{ value: '8', label: '8-bit (256 bậc · 0..255)' }, { value: '10', label: '10-bit (1024 bậc · 0..1023)' }, { value: '12', label: '12-bit (4096 bậc · STM32)' }, { value: '16', label: '16-bit (65536 bậc)' }, { value: '24', label: '24-bit (Σ-Δ)' }] },
         { key: 'Vin', label: 'Điện áp đầu vào V_in', type: 'number', default: 1.65, step: '0.05', unit: 'V' }
       ],
       compute(v) {
         const vref = pos(v.Vref, 'V_ref'); if (vref.err) return { ok: false, error: vref.err };
         const bits = pos(v.bits, 'Số bit'); if (bits.err) return { ok: false, error: bits.err };
         const vin = nonNeg(v.Vin, 'V_in'); if (vin.err) return { ok: false, error: vin.err };
-        if (vin.val > vref.val) return { ok: false, error: `V_in (${vin.val} V) vượt quá V_ref (${vref.val} V) — ADC sẽ bị bão hòa (clipping) hoặc hỏng chân nếu vượt VDD+0.3V!` };
-        const maxCode = Math.pow(2, bits.val) - 1;
-        const lsbV = vref.val / maxCode;
-        const code = Math.round(vin.val / lsbV);
+        if (vin.val > vref.val) return { ok: false, error: `V_in (${vin.val} V) vượt quá V_ref (${vref.val} V) — ADC sẽ bão hòa (clipping) hoặc hỏng chân nếu vượt VDD+0.3V!` };
+        const levels = Math.pow(2, bits.val);
+        const maxCode = levels - 1;
+        const lsbSar = vref.val / levels;
+        const lsbFs = vref.val / maxCode;
+        const code = Math.min(maxCode, Math.round(vin.val / lsbSar));
         const snr = 6.02 * bits.val + 1.76;
         return {
           ok: true,
           metrics: [
-            { label: 'Bước lượng tử (1 LSB)', value: (lsbV * 1000).toFixed(4), unit: 'mV', extra: `${(lsbV * 1e6).toFixed(1)} µV` },
+            { label: '1 LSB chuẩn SAR (V_ref / 2^N)', value: (lsbSar * 1000).toFixed(4), unit: 'mV', extra: `Endpoint V/(2^N−1): ${(lsbFs * 1000).toFixed(4)} mV` },
             { label: 'Mã số ADC (Decimal)', value: String(code), unit: `/ ${maxCode}` },
             { label: 'Mã số ADC (Hex)', value: `0x${code.toString(16).toUpperCase()}`, unit: '' },
             { label: 'SNR lý tưởng', value: snr.toFixed(1), unit: 'dB' }
           ],
-          explanation: `Mỗi 1 bước ADC tương ứng ${(lsbV * 1000).toFixed(3)} mV. Để giữ sai số dưới ±0.5 LSB, nhiễu gợn trên đường VREF+/VDDA nên nhỏ hơn ${(lsbV * 500).toFixed(3)} mV.`
+          explanation: `Theo ST AN2834, 1 LSB = V_ref / 2^${bits.val} = ${(lsbSar * 1000).toFixed(4)} mV (quy ước đầu cuối V_ref/(2^N−1) cho ${(lsbFs * 1000).toFixed(4)} mV — chênh ${(((lsbFs - lsbSar) / lsbSar) * 100).toFixed(3)}%). Để sai số < ±0.5 LSB, gợn nhiễu trên VDDA/VREF+ phải < ${(lsbSar * 500).toFixed(3)} mV.`
         };
       }
     },
@@ -642,6 +648,127 @@ window.LexiApp = window.LexiApp || {};
       }
     }
   ];
+
+  // Grade-A Pedagogical Mastery Guides for all 16 Calculators (Principle, Variables, Worked Example, Design Usage, Links)
+  const CALC_GUIDES = {
+    'ohms-law': {
+      principle: 'Trong vật dẫn thuần trở, mật độ dòng điện tỷ lệ thuận với cường độ điện trường đặt lên hai đầu linh kiện. Kết hợp với định luật bảo toàn năng lượng, công suất tỏa nhiệt P = V·I quyết định kích thước vỏ điện trở SMD/TH.',
+      variables: ['V: Điện áp rơi trên tải (Volt, V)', 'I: Cường độ dòng điện chạy qua tải (Ampere, A)', 'R: Điện trở tải (Ohm, Ω)', 'P: Công suất tiêu tán thành nhiệt (Watt, W)'],
+      workedExample: 'Bài toán: Điện trở pull-down 10 kΩ gắn trên đường 5 V. Tính dòng và công suất.\n→ I = 5 V / 10,000 Ω = 0.0005 A = 0.5 mA.\n→ P = 5 V × 0.0005 A = 0.0025 W = 2.5 mW.\n→ Với hệ số derating 2× (5 mW), điện trở 0402 (62.5 mW) dư an toàn gấp 12 lần.',
+      designUsage: 'Kiểm tra giới hạn dòng chân GPIO (≤ 8–20 mA), định mức công suất điện trở kéo lên/kéo xuống và điện trở shunt đo dòng.',
+      relatedLessons: ['e1-l1', 'pcb-l2']
+    },
+    'power-calc': {
+      principle: 'Công suất tức thời là tốc độ chuyển hóa năng lượng điện (J/s = W). Tích phân công suất theo thời gian cho năng lượng (Wh) dùng để tính kích thước pin và ngân sách nhiệt toàn bo mạch.',
+      variables: ['V: Điện áp nguồn danh định (V)', 'I: Dòng tiêu thụ trung bình (A)', 't: Thời gian vận hành (giờ, h)', 'E: Năng lượng tiêu thụ (Watt-giờ, Wh)'],
+      workedExample: 'Bài toán: Hệ thống 7.4 V (2S LiPo) ăn trung bình 0.45 A trong 4 giờ.\n→ P = 7.4 × 0.45 = 3.33 W.\n→ E = 3.33 W × 4 h = 13.32 Wh → Dung lượng tối thiểu = 450 mA × 4 h = 1800 mAh.\n→ Cộng 20% dự phòng lão hóa pin/DoD → chọn pack 2S ≥ 2200 mAh.',
+      designUsage: 'Lập Power Budget cho toàn hệ thống (MCU + cảm biến + màn hình + motor) trước khi chọn IC nguồn Buck/LDO và dung lượng pin.',
+      relatedLessons: ['e1-l1', 'e3-l1', 'pcb-l6']
+    },
+    'voltage-divider': {
+      principle: 'Dựa trên KVL và mạch tương đương Thévenin: cầu phân áp nhìn từ ngõ ra tương đương nguồn áp V_th = V_in·R2/(R1+R2) mắc nối tiếp trở kháng R_th = R1‖R2. Khi tải R_load mắc song song R2, áp thực tế bị sụt do hiệu ứng tải.',
+      variables: ['V_in: Điện áp cần đo/chia (V)', 'R1, R2: Điện trở nhánh trên và nhánh dưới (Ω)', 'R_load: Trở kháng tải/ngõ vào mạch sau (Ω)', 'R_th = R1‖R2: Trở kháng nguồn Thévenin nhìn từ chân ADC (Ω)'],
+      workedExample: 'Bài toán: Đo pin 2S LiPo tối đa 8.4 V vào ADC STM32 3.3 V dùng R1 = 20 kΩ, R2 = 10 kΩ.\n→ V_out(không tải) = 8.4 × 10/(20+10) = 2.80 V (< 3.3 V an toàn).\n→ R_th = (20k × 10k)/(30k) = 6.67 kΩ (< 10 kΩ chuẩn SAR ADC STM32).\n→ Dòng rò tĩnh = 8.4 V / 30 kΩ = 0.28 mA.',
+      designUsage: 'Thiết kế mạch đo điện áp pin/nguồn vào chân ADC MCU và mạch chia áp hồi tiếp (Feedback Divider) cho IC Buck/LDO.',
+      relatedLessons: ['e1-l1', 'e2-l5', 'pcb-l8']
+    },
+    'rc-filter': {
+      principle: 'Tụ điện chống lại sự thay đổi đột ngột của điện áp theo phương trình i = C·dV/dt. Tần số cao đi qua tụ xuống GND (X_C giảm theo 1/f), tạo bộ lọc thông thấp bậc 1 suy giảm -20 dB/decade sau tần số cắt f_c.',
+      variables: ['R: Điện trở nối tiếp (Ω)', 'C: Tụ lọc xuống GND (nF → quy đổi Farad)', 'τ = R·C: Hằng số thời gian nạp đạt 63.2% (s)', 'f_c = 1/(2πRC): Tần số cắt -3 dB (Hz)'],
+      workedExample: 'Bài toán: Lọc chống dội nút nhấn với R = 10 kΩ, C = 100 nF.\n→ τ = 10,000 × 100×10⁻⁹ = 1.0 ms → 5τ = 5.0 ms (lọc dội ngắn).\n→ f_c = 1 / (2π × 10⁻³) = 159.15 Hz.\n→ Nếu cần lọc dội cơ khí 15–20 ms, tăng C lên 330 nF hoặc kết hợp FSM phần mềm.',
+      designUsage: 'Lọc chống dội nút nhấn, lọc chống răng cưa (Anti-Aliasing) trước chân ADC và mạch giữ reset NRST cho MCU.',
+      relatedLessons: ['e1-l2', 'e2-l5', 'pcb-l8']
+    },
+    'capacitor-calc': {
+      principle: 'Tụ điện lưu trữ năng lượng trong điện trường giữa hai bản cực. Trong mạch số, tụ decoupling đóng vai trò bể chứa điện tích cục bộ cấp dòng xung tức thời trong vài nano giây trước khi dòng từ IC nguồn kịp chạy tới.',
+      variables: ['C: Điện dung danh định (µF)', 'V: Điện áp làm việc DC (V)', 'f: Tần số tín hiệu/nhiễu (Hz)', 'X_C = 1/(2πfC): Dung kháng lý tưởng (Ω)'],
+      workedExample: 'Bài toán: Tụ bulk 100 µF ở đường 8.4 V, đánh giá năng lượng và điện áp định mức.\n→ Q = 100 µF × 8.4 V = 0.84 mC; E = 0.5 × 100×10⁻⁶ × 8.4² = 3.53 mJ.\n→ Chọn tụ định mức ≥ 1.5×8.4 = 12.6 V → chọn chuẩn 16 V hoặc 25 V để giảm suy hao DC bias.',
+      designUsage: 'Chọn định mức điện áp tụ gốm X7R/X5R, tụ nguồn bulk sau Buck và kiểm tra dung kháng lọc gợn ở tần số chuyển mạch.',
+      relatedLessons: ['e1-l2', 'pcb-l2', 'e3-l10']
+    },
+    'resistor-color': {
+      principle: 'Mã vòng màu IEC 60062 mã hóa giá trị danh định, bội số thập phân và dung sai % ngay trên thân trụ điện trở xuyên lỗ để kỹ sư đọc nhanh không phụ thuộc chiều xoay chữ in.',
+      variables: ['D1, D2, (D3): Các chữ số có nghĩa đầu tiên', 'M: Số mũ hệ số nhân 10^M', 'Tol: Dung sai phần trăm (±1%, ±5%...)'],
+      workedExample: 'Bài toán: Điện trở 4 vòng Nâu – Đen – Đỏ – Nâu.\n→ D1=1, D2=0, M=10²=100, Tol=±1% → 10 × 100 = 1,000 Ω = 1 kΩ ±1% (dải đo hợp lệ 990 Ω – 1,010 Ω).',
+      designUsage: 'Kiểm tra nhanh linh kiện trên breadboard/bo thử nghiệm và đối chiếu phép đo đồng hồ vạn năng DMM xem điện trở có bị tăng trị số do quá nhiệt.',
+      relatedLessons: ['e1-l1', 'e1-l8']
+    },
+    'led-resistor': {
+      principle: 'LED là đi-ốt bán dẫn có điện áp thuận V_f gần như không đổi; nếu nối trực tiếp vào nguồn áp cao hơn V_f mà không có điện trở hạn dòng, dòng tăng vọt theo hàm mũ phá hủy mối nối LED hoặc chân GPIO.',
+      variables: ['V_s: Điện áp cấp (V)', 'V_f: Điện áp thuận 1 LED (Đỏ ~1.9V, Xanh/Trắng ~3.0V)', 'N: Số LED mắc nối tiếp', 'I_f: Dòng mục tiêu (mA, thường 3–10 mA cho LED báo trạng thái)'],
+      workedExample: 'Bài toán: Lái 1 LED đỏ (V_f = 2.0 V) từ chân GPIO STM32 3.3 V với dòng I_f = 5 mA.\n→ R = (3.3 − 2.0) / 0.005 = 260 Ω → chọn chuẩn E24 gần nhất ≥ 260 Ω là 270 Ω.\n→ Dòng thực tế = 1.3 / 270 = 4.81 mA; P_R = 0.00481² × 270 = 6.26 mW (dùng gói 0603/0805 thoải mái).',
+      designUsage: 'Tính điện trở hạn dòng LED báo nguồn, LED trạng thái GPIO và kiểm tra tổng dòng toàn port MCU không vượt Absolute Maximum Rating.',
+      relatedLessons: ['e1-l1', 'e2-l3', 'pcb-l2']
+    },
+    'mosfet-loss': {
+      principle: 'MOSFET đóng cắt chịu hai tổn hao nhiệt chính: tổn hao dẫn khi kênh mở hoàn toàn (I_rms²·R_DS(on)) và tổn hao chuyển mạch khi điện áp V_DS và dòng I_D giao nhau trong khoảng thời gian cạnh lên/xuống (t_r + t_f).',
+      variables: ['I_rms: Dòng hiệu dụng qua kênh D–S (A)', 'R_DS(on): Nội trở kênh dẫn Ở NHIỆT ĐỘ NÓNG (mΩ)', 'V_DS: Điện áp khóa khi tắt (V)', 'f_sw: Tần số PWM (kHz)', 'R_θJA: Trở nhiệt mối nối ra môi trường (°C/W)'],
+      workedExample: 'Bài toán: MOSFET đóng cắt motor 24 V / 5 A ở 50 kHz, R_DS(on,nóng)=25 mΩ, t_r+t_f=60 ns, R_θJA=50 °C/W.\n→ P_cond = 5² × 0.025 = 0.625 W.\n→ P_sw = 0.5 × 24 × 5 × 60×10⁻⁹ × 50×10³ = 0.180 W.\n→ P_total = 0.805 W → T_j ≈ 25 + 0.805 × 50 = 65.3 °C (an toàn < 110 °C).',
+      designUsage: 'Chọn MOSFET cho mạch lái động cơ, mạch đóng cắt nguồn tải cao, quyết định cần tản nhiệt hay chỉ cần vùng đồng PCB + thermal vias.',
+      relatedLessons: ['e1-l3', 'pcb-l2', 'pcb-l6']
+    },
+    'buck-converter': {
+      principle: 'Mạch hạ áp Buck băm điện áp vào theo tỷ số D = V_out/V_in rồi lọc qua cặp LC. Cuộn cảm hạn chế tốc độ biến thiên dòng (V = L·dI/dt), còn tụ ngõ ra lọc dòng gợn tam giác ΔI_L để giữ áp ra phẳng.',
+      variables: ['V_in, V_out: Áp vào/ra (V, yêu cầu V_in > V_out)', 'I_out: Dòng tải cực đại (A)', 'f_sw: Tần số chuyển mạch (kHz)', 'ΔI_L: Dòng gợn cuộn cảm (thường 20%–40% I_out)', 'ΔV_out: Gợn áp cho phép (mV)'],
+      workedExample: 'Bài toán: Hạ 12 V → 3.3 V / 2 A ở 500 kHz, chọn ΔI_L = 30% (0.6 A), ΔV_out = 30 mV.\n→ D = 3.3 / 12 = 27.5%.\n→ L = 3.3 × (12 − 3.3) / (0.6 × 500×10³ × 12) = 7.98 µH → chọn cuộn cảm chuẩn 10 µH, I_sat ≥ 1.3 × (2 + 0.3) = 3.0 A.\n→ C_out ≥ 0.6 / (8 × 500×10³ × 0.03) = 5.0 µF → chọn 2×22 µF X7R bù DC bias.',
+      designUsage: 'Tính toán chọn cuộn cảm (L, I_sat, DCR) và tụ ngõ ra cho mọi tầng nguồn xung Buck trên bo mạch nhúng.',
+      relatedLessons: ['e1-l4', 'e3-l7', 'pcb-l6']
+    },
+    'voltage-drop': {
+      principle: 'Mọi dây dẫn đồng đều có điện trở R = ρ·L/A. Trong mạch DC 2 dây (nguồn đi + mass về), sụt áp V_drop = I·2R làm giảm điện áp thực tế tại tải và gây dịch mức mass (ground shift) ảnh hưởng truyền thông/ADC.',
+      variables: ['V_sys: Điện áp danh định hệ thống (V)', 'I: Dòng tải (A)', 'L: Chiều dài dây 1 chiều (m)', 'A: Tiết diện lõi đồng (mm²)', 'ρ: Điện trở suất đồng ở 20 °C (0.01724 Ω·mm²/m)'],
+      workedExample: 'Bài toán: Cáp cấp nguồn 12 V / 3 A dài 2 m tiết diện 0.5 mm².\n→ R_total = 0.01724 × (2 × 2) / 0.5 = 0.1379 Ω.\n→ V_drop = 3 × 0.1379 = 0.414 V (3.45% > ngưỡng khuyến nghị 3%) → nâng lên dây 0.75 mm² để kéo sụt áp xuống 2.3%.',
+      designUsage: 'Chọn tiết diện cáp AWG/mm² cấp nguồn cho cụm động cơ, nguồn pin 2S/3S và bus công nghiệp RS-485/CAN.',
+      relatedLessons: ['e1-l1', 'pcb-l5', 'pcb-l6']
+    },
+    'pcb-trace-width': {
+      principle: 'Dòng điện chạy qua đường đồng PCB sinh nhiệt Joule (I²R) làm tăng nhiệt độ đường mạch ΔT so với môi trường. Tiêu chuẩn IPC-2221A đưa ra công thức thực nghiệm giữa dòng I, ΔT và tiết diện đồng cho lớp ngoài (k=0.048) và lớp trong (k=0.024).',
+      variables: ['I: Dòng liên tục tối đa (A)', 'oz: Độ dày đồng (1 oz = 35 µm = 1.378 mil)', 'ΔT: Độ tăng nhiệt cho phép (°C, thường 10–20 °C)', 'W: Bề rộng đường mạch tối thiểu (mm & mil)'],
+      workedExample: 'Bài toán: Đường nguồn 5 V mang dòng 2 A trên lớp ngoài đồng 1 oz, cho phép tăng nhiệt ΔT = 10 °C.\n→ A = (2 / (0.048 × 10^0.44))^(1/0.725) = 42.17 mil².\n→ W = 42.17 / 1.378 = 30.6 mil ≈ 0.78 mm → thực tế đi 1.0–1.2 mm (hoặc polygon pour) để giảm thêm sụt áp.',
+      designUsage: 'Thiết lập quy tắc Design Rule (DRC) độ rộng đường nguồn, đường motor H-Bridge và đường mass trên Altium/KiCad.',
+      relatedLessons: ['e3-l3', 'pcb-l5', 'pcb-l6']
+    },
+    'uart-baud': {
+      principle: 'UART không có dây clock chung nên bên nhận tự lấy mẫu giữa mỗi bit nhờ bộ chia USARTDIV = f_PCLK/(OS·Baud). Sai số tích lũy qua 10 bit (1 Start + 8 Data + 1 Stop) vượt ~3–4% sẽ đẩy điểm lấy mẫu lệch khỏi stop bit gây Framing Error.',
+      variables: ['f_PCLK: Tần số clock bus APB cấp cho USART (MHz)', 'Baud: Tốc độ truyền mục tiêu (bps)', 'OS: Hệ số lấy mẫu OVER16 hoặc OVER8', 'BRR: Giá trị thanh ghi USART_BRR nạp vào phần cứng STM32'],
+      workedExample: 'Bài toán (ST RM0090 §30.3.4): STM32F407 APB1 = 42 MHz, Baud = 115200, chế độ OVER8.\n→ USARTDIV = 42,000,000 / (8 × 115,200) = 45.5729 → 45 và 5/8 (45.625).\n→ BRR = (45 << 4) | 5 = 0x2D5 (bit BRR[3] = 0 bắt buộc!).\n→ Baud thực tế = 42,000,000 / (8 × 45.625) = 115,068.5 bps (sai số 0.114% — đạt chuẩn).',
+      designUsage: 'Xác minh thanh ghi USART_BRR khi viết driver bare-metal, chọn thạch anh ngoài HSE khi chạy baud cao (921600 / 2 Mbps) và kiểm chứng nguyên nhân Framing Error.',
+      relatedLessons: ['e2-l6', 'dbg-01-uart-rx']
+    },
+    'stm32-timer': {
+      principle: 'Timer phần cứng chia xung nhịp f_TIM qua bộ Prescaler (chia cho PSC+1) rồi đếm từ 0 tới ARR (gồm ARR+1 nhịp) trước khi phát Update Event (UEV). Nhờ đếm từ 0, cả PSC lẫn ARR đều phải trừ đi 1 khi ghi vào thanh ghi.',
+      variables: ['f_TIM: Tần số thực cấp vào Timer (NHỚ: f_TIM = 2×PCLK nếu APB prescaler ≠ 1)', 'PSC: Giá trị ghi vào TIMx_PSC (0..65535)', 'ARR: Giá trị ghi vào TIMx_ARR (0..65535)', 'f_update: Tần số ngắt/tràn thực tế (Hz)'],
+      workedExample: 'Bài toán: Tạo ngắt 1 kHz (1 ms) trên STM32F103 (f_TIM = 72 MHz).\n→ Tổng số ticks = 72,000,000 / 1,000 = 72,000 (> 65535 nên cần PSC ≥ 1).\n→ Chọn PSC = 71 (chia 72 → 1 MHz = 1 µs/tick), ARR = 999 (đếm 1000 ticks = 1.000 ms).\n→ Kiểm tra: 72 MHz / (72 × 1000) = 1,000.000 Hz (0% sai số).',
+      designUsage: 'Cấu hình nhịp lấy mẫu PID (100 Hz–1 kHz), định thời gửi khung CAN định kỳ và xử lý timeout phần cứng chính xác.',
+      relatedLessons: ['e2-l4', 'dbg-06-timer-2x']
+    },
+    'pwm-calc': {
+      principle: 'PWM so sánh liên tục bộ đếm CNT (0..ARR) với thanh ghi CCR: khi CNT < CCR ngõ ra mức HIGH, ngược lại mức LOW. Tăng ARR tăng độ mịn Duty (số bit log₂(ARR+1)) nhưng đồng thời làm giảm tần số PWM ở cùng clock f_TIM.',
+      variables: ['f_TIM: Clock đầu vào Timer (MHz)', 'PSC, ARR: Xác định tần số f_PWM và độ phân giải bit', 'CCR: Giá trị quyết định độ rộng xung Duty% = CCR/(ARR+1)'],
+      workedExample: 'Bài toán: STM32F407 f_TIM = 84 MHz, PSC = 0, ARR = 4199, CCR = 1050.\n→ f_PWM = 84,000,000 / 4200 = 20.000 kHz (vượt ngưỡng nghe 20 kHz, motor chạy êm!).\n→ Duty = 1050 / 4200 = 25.0%; Độ phân giải = log₂(4200) = 12.04 bit.',
+      designUsage: 'Thiết kế tầng điều khiển tốc độ động cơ TB6612FNG/H-Bridge, điều khiển Servo 50 Hz và Dimmer LED không nhấp nháy.',
+      relatedLessons: ['e2-l4', 'e2-l14']
+    },
+    'adc-resolution': {
+      principle: 'SAR ADC N-bit chia dải điện áp tham chiếu V_ref thành 2^N mức rời rạc (0 .. 2^N−1). Sai số lượng tử hóa lý tưởng nằm trong ±0.5 LSB, giới hạn tỷ số tín hiệu trên nhiễu lý tưởng SNR = 6.02N + 1.76 dB.',
+      variables: ['V_ref: Điện áp tham chiếu VREF+/VDDA (V)', 'N: Số bit phân giải (STM32 chuẩn 12-bit = 4096 bậc)', 'V_in: Điện áp cần đo (0 ≤ V_in ≤ V_ref)', 'LSB: Bước điện áp nhỏ nhất phân biệt được (mV)'],
+      workedExample: 'Bài toán: STM32 ADC 12-bit, V_ref = 3.300 V, V_in = 1.650 V.\n→ Chuẩn SAR (ST AN2834): 1 LSB = 3.300 / 4096 = 0.8057 mV → Code = round(1.650 / 0.0008057) = 2048 (0x800).\n→ SNR lý tưởng = 6.02×12 + 1.76 = 74.0 dB (nhưng thực tế PCB thường đạt ~62–66 dB tương đương ENOB ~10.3 bit).',
+      designUsage: 'Quy đổi mã ADC sang đại lượng vật lý (V, A, °C), đánh giá có cần Op-Amp khuếch đại/lọc nhiễu VDDA trước khi lấy mẫu hay không.',
+      relatedLessons: ['e2-l5', 'pcb-l8']
+    },
+    'can-bit-timing': {
+      principle: 'Mỗi bit CAN chia thành (1 + BS1 + BS2) đơn vị Time Quantum (TQ). SYNC_SEG = 1 TQ để đồng bộ cạnh xuống; BS1 bù trễ lan truyền dây dẫn; BS2 cho phép bù sai lệch dao động thạch anh. Điểm lấy mẫu (Sample Point) đặt tại cuối BS1.',
+      variables: ['f_CAN: Clock APB1 cấp cho bxCAN (STM32F1 = 36 MHz, STM32F4 = 42 MHz)', 'BRP: Prescaler chia xung nhịp tạo 1 TQ', 'BS1 (1..16 TQ), BS2 (1..8 TQ): Hai đoạn thời gian quanh điểm lấy mẫu', 'Sample Point = (1 + BS1)/(1 + BS1 + BS2) × 100%'],
+      workedExample: 'Bài toán (Capstone 2-Node 500 kbps): STM32F103 (APB1 = 36 MHz) và STM32F407 (APB1 = 42 MHz) cùng nói chuyện 500 kbps.\n→ F103: BRP = 4, BS1 = 15, BS2 = 2 (18 TQ → 36M/(4×18) = 500.0 kbps, SP = 16/18 = 88.9%) HOẶC BRP = 9, BS1 = 6, BS2 = 1 (8 TQ → SP = 87.5% chuẩn CiA 301!).\n→ F407: BRP = 6, BS1 = 11, BS2 = 2 (14 TQ → 42M/(6×14) = 500.0 kbps, SP = 12/14 = 85.7% khớp hoàn hảo!).',
+      designUsage: 'Tính thông số bxCAN/FDCAN khớp chính xác Bitrate & Sample Point giữa các MCU khác dòng (F103 ↔ F407) trên cùng mạng CAN công nghiệp/ô tô.',
+      relatedLessons: ['e2-l10', 'dbg-04-can-busoff']
+    }
+  };
+
+  CALCULATORS.forEach((c) => {
+    const g = CALC_GUIDES[c.id];
+    if (g) Object.assign(c, g);
+  });
 
   window.LexiApp.ENGINEERING_CALCULATORS = {
     calculators: CALCULATORS,

@@ -25,7 +25,11 @@ window.LexiApp.views = window.LexiApp.views || {};
     let mapAcademy = 'english'; // 'english' | 'embedded' | 'pcb'
     let labFilter = 'ALL'; // 'ALL' | 'embedded' | 'pcb'
     let activeLabIdx = 0;
-    let activeProjIdx = lpData.projects.length ? lpData.projects.length - 1 : 0; // Default showcase Capstone or switchable 1-4
+    let activeProjIdx = lpData.projects.length ? lpData.projects.length - 1 : 0; // Default showcase Capstone or switchable 1-16
+    if (params && params.projectId && Array.isArray(lpData.projects)) {
+      const pFound = lpData.projects.findIndex((p) => p.id === params.projectId);
+      if (pFound >= 0) activeProjIdx = pFound;
+    }
 
     function paintMap(panel) {
       const deepMod = (curData.deepModules || []).find((m) => m.academy === mapAcademy) || null;
@@ -279,6 +283,34 @@ window.LexiApp.views = window.LexiApp.views || {};
       if (activeProjIdx >= projects.length) activeProjIdx = 0;
       const cur = projects[activeProjIdx] || null;
       const msState = (store.getLmsState && store.getLmsState().projectMilestones) || {};
+      const calcs = (window.LexiApp.ENGINEERING_CALCULATORS && window.LexiApp.ENGINEERING_CALCULATORS.calculators) || [];
+      const dbgs = (window.LexiApp.EMBEDDED_DEBUGGING_CASES && window.LexiApp.EMBEDDED_DEBUGGING_CASES.cases) || [];
+
+      const renderCrossLinks = (proj) => {
+        if (!proj) return '';
+        const btns = [
+          ...(proj.prerequisiteLessons || []).map((lid) => {
+            if (lid.startsWith('pcb-')) {
+              return `<button type="button" class="btn btn-sm btn-ghost" data-proj-pcb="${esc(lid)}">🔌 ${esc(lid.toUpperCase())}</button>`;
+            }
+            return `<button type="button" class="btn btn-sm btn-ghost" data-proj-lesson="${esc(lid)}">📖 Bài ${esc(lid)}</button>`;
+          }),
+          ...(proj.relatedCalcs || []).map((cid) => {
+            const c = calcs.find((x) => x.id === cid);
+            return c ? `<button type="button" class="btn btn-sm btn-ghost" data-proj-calc="${esc(cid)}">🧮 ${esc(c.name)}</button>` : '';
+          }),
+          ...(proj.relatedDebug || []).map((did) => {
+            const d = dbgs.find((x) => x.id === did);
+            return d ? `<button type="button" class="btn btn-sm btn-ghost" data-proj-debug="${esc(did)}">🛠 ${esc(d.title.slice(0, 30))}</button>` : '';
+          })
+        ].filter(Boolean).join('');
+        return btns ? `
+          <div class="card card-muted flex-col gap-2" style="padding:0.75rem 0.9rem;">
+            <strong class="text-xs text-muted">🔗 BÀI HỌC TIÊN QUYẾT · MÁY TÍNH KỸ THUẬT · KỊCH BẢN DEBUG LIÊN KẾT</strong>
+            <div class="flex gap-2 flex-wrap">${btns}</div>
+          </div>
+        ` : '';
+      };
 
       panel.innerHTML = `
         <div class="flex-col gap-4">
@@ -294,15 +326,46 @@ window.LexiApp.views = window.LexiApp.views || {};
                 <p class="text-sm text-muted mt-1" style="line-height:1.65;">${esc(cur.problem)}</p>
               </div>
 
+              ${cur.learningObjectives && cur.learningObjectives.length ? `
+                <div class="card card-muted flex-col gap-1" style="padding:0.85rem;border-left:4px solid var(--accent-primary);">
+                  <strong class="text-sm">🎯 Mục tiêu Năng lực Đầu ra</strong>
+                  <ul class="text-xs" style="margin:0.25rem 0 0;padding-left:1.2rem;line-height:1.6;">
+                    ${cur.learningObjectives.map((o) => `<li>${esc(o)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+
+              ${renderCrossLinks(cur)}
+
               ${cur.architectureSvg ? `<div class="card card-muted" style="padding:1rem;overflow-x:auto;">${cur.architectureSvg}</div>` : ''}
+              ${cur.blockDiagram ? `
+                <div class="card card-muted flex-col gap-1" style="padding:0.85rem;">
+                  <strong class="text-xs text-muted">📐 SƠ ĐỒ KHỐI HỆ THỐNG (BLOCK DIAGRAM)</strong>
+                  <pre style="margin:0.25rem 0 0;font-family:var(--font-mono);font-size:0.76rem;line-height:1.5;overflow-x:auto;white-space:pre;">${esc(cur.blockDiagram)}</pre>
+                </div>
+              ` : ''}
 
               ${cur.isCapstone ? `
                 <div class="card card-muted flex-col gap-2">
-                  <strong class="text-sm">📋 Đặc tả Hệ thống &amp; Linh kiện Chính (Tách biệt Lý thuyết · Giả định · Đo kiểm)</strong>
+                  <strong class="text-sm">📋 Đặc tả Hệ thống &amp; Linh kiện Tham chiếu (Tách biệt Lý thuyết · Giả định · Đo kiểm)</strong>
                   <ul class="text-xs" style="margin:0;padding-left:1.2rem;line-height:1.65;">
                     ${(cur.specs || []).map((s) => `<li>${esc(s)}</li>`).join('')}
                   </ul>
                 </div>
+
+                ${cur.engineeringDecisions && cur.engineeringDecisions.length ? `
+                  <div class="flex-col gap-2">
+                    <strong class="text-sm">🧠 8 Quyết định Thiết kế Kỹ sư Bắt buộc Hiểu Rõ (Why &amp; Trade-offs)</strong>
+                    <div class="grid-2" style="gap:0.7rem;">
+                      ${cur.engineeringDecisions.map((d) => `
+                        <div class="card card-muted text-xs flex-col gap-1" style="padding:0.8rem;border-left:3px solid #6366f1;">
+                          <strong style="color:var(--ink-primary);">${esc(d.q)}</strong>
+                          <span style="line-height:1.6;">${esc(d.a)}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
 
                 <div class="flex-col gap-2">
                   <strong class="text-sm">🛠 16 Hạng mục Triển khai Chuẩn Kỹ sư (từ Spec → Schematic → Firmware → 4-Layer PCB → Bring-up)</strong>
@@ -312,6 +375,18 @@ window.LexiApp.views = window.LexiApp.views || {};
                     </div>
                   `).join('')}
                 </div>
+
+                ${cur.commonFailureModes && cur.commonFailureModes.length ? `
+                  <div class="card card-muted text-xs flex-col gap-1" style="padding:0.85rem;border-left:4px solid #d97706;">
+                    <strong class="text-sm">⚠ Các Chế độ Hỏng hóc Kinh điển &amp; Hướng Mở rộng</strong>
+                    <ul style="margin:0.25rem 0;padding-left:1.2rem;line-height:1.6;">
+                      ${cur.commonFailureModes.map((f) => `<li>${esc(f)}</li>`).join('')}
+                    </ul>
+                    ${cur.possibleImprovements && cur.possibleImprovements.length ? `
+                      <div class="mt-1"><strong>🚀 Cải tiến tiếp theo:</strong> ${esc(cur.possibleImprovements.join(' · '))}</div>
+                    ` : ''}
+                  </div>
+                ` : ''}
 
                 <div class="card flex-col gap-2" style="background:var(--accent-primary-soft);border-color:var(--accent-primary-border);">
                   <strong class="text-sm">✅ Nghiệm thu 6 Cột mốc Capstone (Không đánh dấu khi chưa kiểm chứng Datasheet &amp; Tính toán!)</strong>
@@ -330,16 +405,45 @@ window.LexiApp.views = window.LexiApp.views || {};
                 <div class="grid-2" style="gap:0.85rem;">
                   <div class="card card-muted text-xs flex-col gap-2" style="padding:0.85rem;">
                     <div><strong>Đặc tả yêu cầu:</strong> ${esc(cur.specs)}</div>
-                    <div><strong>Kiến trúc hệ thống:</strong> ${esc(cur.architecture)}</div>
-                    <div><strong>Linh kiện chính:</strong> ${esc(cur.components)}</div>
-                    <div><strong>Tính toán bắt buộc:</strong> ${esc(cur.calculations)}</div>
+                    <div><strong>Kiến trúc phần cứng:</strong> ${esc(cur.architecture)}</div>
+                    <div><strong>Linh kiện tham chiếu:</strong> ${esc(cur.components)}</div>
+                    <div><strong>Thiết kế Firmware:</strong> ${esc(cur.firmware)}</div>
                   </div>
                   <div class="card card-muted text-xs flex-col gap-2" style="padding:0.85rem;">
-                    <div><strong>Thiết kế Firmware:</strong> ${esc(cur.firmware)}</div>
                     <div><strong>Thiết kế PCB:</strong> ${esc(cur.pcb)}</div>
-                    <div><strong>Bring-up &amp; Kiểm thử:</strong> ${esc(cur.bringup)}</div>
+                    <div><strong>Quy trình Bring-up &amp; Đo kiểm:</strong> ${esc(cur.bringup)}</div>
+                    ${cur.expectedResults ? `<div><strong>Kết quả kỳ vọng định lượng:</strong> ${esc(cur.expectedResults)}</div>` : ''}
+                    ${cur.implementationStages && cur.implementationStages.length ? `<div><strong>Giai đoạn triển khai:</strong> ${esc(cur.implementationStages.join(' → '))}</div>` : ''}
                   </div>
                 </div>
+
+                <div class="card card-muted text-xs flex-col gap-1" style="padding:0.9rem;border-left:4px solid var(--status-success);">
+                  <strong class="text-sm" style="color:var(--status-success);">🧮 Tính toán Mạch &amp; Firmware Bắt buộc (Có số liệu &amp; đơn vị thực tế)</strong>
+                  <div style="line-height:1.68;white-space:pre-line;">${esc(cur.calculations)}</div>
+                </div>
+
+                ${(cur.commonFailureModes && cur.commonFailureModes.length) || (cur.engineeringChecklist && cur.engineeringChecklist.length) ? `
+                  <div class="grid-2" style="gap:0.85rem;">
+                    ${cur.commonFailureModes && cur.commonFailureModes.length ? `
+                      <div class="card card-muted text-xs flex-col gap-1" style="padding:0.85rem;border-left:4px solid #d97706;">
+                        <strong>⚠ Chế độ Hỏng hóc Hay gặp (Failure Modes)</strong>
+                        <ul style="margin:0.25rem 0 0;padding-left:1.15rem;line-height:1.58;">
+                          ${cur.commonFailureModes.map((f) => `<li>${esc(f)}</li>`).join('')}
+                        </ul>
+                      </div>
+                    ` : ''}
+                    ${cur.engineeringChecklist && cur.engineeringChecklist.length ? `
+                      <div class="card card-muted text-xs flex-col gap-1" style="padding:0.85rem;border-left:4px solid #6366f1;">
+                        <strong>🔍 Engineering Review Checklist</strong>
+                        <ul style="margin:0.25rem 0 0;padding-left:1.15rem;line-height:1.58;">
+                          ${cur.engineeringChecklist.map((c) => `<li>${esc(c)}</li>`).join('')}
+                        </ul>
+                        ${cur.possibleImprovements && cur.possibleImprovements.length ? `<div class="mt-1 text-muted"><strong>🚀 Hướng nâng cấp:</strong> ${esc(cur.possibleImprovements.join(' · '))}</div>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+
                 <div class="card flex-col gap-2" style="background:var(--accent-primary-soft);border-color:var(--accent-primary-border);">
                   <strong class="text-sm">✅ Hồ sơ nghiệm thu dự án:</strong>
                   ${(cur.deliverables || []).map((d, di) => {
@@ -368,6 +472,18 @@ window.LexiApp.views = window.LexiApp.views || {};
           paintProjects(panel);
         });
       });
+      panel.querySelectorAll('[data-proj-calc]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('practice', { tab: 'calculators', calcId: b.getAttribute('data-proj-calc') });
+      }));
+      panel.querySelectorAll('[data-proj-debug]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('practice', { tab: 'debugging', debugId: b.getAttribute('data-proj-debug') });
+      }));
+      panel.querySelectorAll('[data-proj-lesson]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('embedded', { tab: 'roadmap', lessonId: b.getAttribute('data-proj-lesson') });
+      }));
+      panel.querySelectorAll('[data-proj-pcb]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.navigate) window.LexiApp.navigate('embedded', { tab: 'pcb', sub: 'levels' });
+      }));
     }
 
     function paintLms(panel) {
