@@ -1,4 +1,4 @@
-name: Build & Release v1.0.29 (IPA + Windows EXE + Web ZIP)
+name: Build & Release v1.0.30 (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
             cd ios/App && pod install --repo-update
           fi
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.29)
+      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.30)
         run: |
           ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
           ls -la "$ICON_DIR"
@@ -96,8 +96,8 @@ jobs:
             cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
           fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.29'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '29'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.30'" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '30'" ios/App/App/Info.plist || true
 
       - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
         run: |
@@ -137,7 +137,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v1.0.29
+    name: Publish GitHub Release v1.0.30
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -157,28 +157,31 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v1.0.29 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v1.0.30 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.29"
+          TAG="v1.0.30"
           NOTES=$(cat <<'EOF'
-          ## Study EN·EMB v29 — Giáo trình Nhúng Đa Chương Chuyên Sâu Cho 100% (70/70) Bài Học + PCB 2·4·6·8 Lớp
+          ## Study EN·EMB v30 — Đại Giáo trình Thiết kế PCB 40 Chương Chuẩn Quốc tế (IPC · TI · ADI · ST · Espressif · Ott · Bogatin · Hartley)
 
-          ### Điểm nâng cấp bứt phá của bản `v29`
-          - **Phủ kín 70/70 bài giảng Nhúng (200 Chương lý thuyết dài chuyên sâu, trung bình 4.500–5.500+ ký tự/bài — không còn bị ép gọn vào 1 trang ngắn!):**
-            - **Chặng E1 (14/14 bài):** Điện tử cốt lõi (Ohm/Thévenin/RC, MLCC DC Bias/Inductor `I_sat`/5 họ Diode, BJT/MOSFET/Gate Driver/Opto, LDO vs Buck/Pull-up, Op-Amp/Comparator Hysteresis, CMOS/Setup-Hold/Metastability) & C Nhúng (`stdint`/Bitwise, Con trỏ/MMIO/`volatile`, Struct Padding/Endian, Static/Memory Map, Bù 2/Fixed-Point Q15, Linker Script `.ld` & `Reset_Handler`).
-            - **Chặng E2 (15/15 bài):** Kiến trúc ARM Cortex-M, Bus Matrix, Clock Tree/PLL, GPIO `BSRR`, Timer/PWM/Dead-Time/`BKIN`, SAR ADC & Oversampling, UART/RS485/Modbus, NVIC Stacking/Tail-Chaining, I2C Pull-up/9-clock Recovery, SPI 4 Mode/`W25Qxx`, CAN 2.0 Arbitration/Bit Timing, SWD/DWT/Logic Analyzer, Flash Wait States & D-Cache Coherency, Circular DMA Ping-Pong.
-            - **Chặng E3 (11/11 bài):** Power Budget/BOM/Footprint IPC-7351, STM32 Min-Sys (`AN4488`/`AN2867`), PCB 2-4-6-8 Lớp, Hàn SMD & Bring-up 4 bước, Altium Rules, Bảo vệ 4 tầng (PTC/TVS/P-MOSFET/Cách ly), Buck Hot Loop, DFM/PCBA, Signal Integrity (`f_knee`, `L_crit`, `Γ`) & Power Integrity (`Z_target`, `SRF`, Anti-Resonance).
-            - **Chặng E4 (9/9 bài) & E5 (7/7 bài):** Kiến trúc 4 tầng & FSM, FreeRTOS Scheduler/Mutex/Priority Inversion/`PendSV` Context Switch, `LDREX/STREX`/`BASEPRI`/Memory Barriers/SPSC Lock-Free, PID Anti-Windup, CMake/Unity Test, ESP-IDF, Custom Bootloader `VTOR`/A-B Rollback, BLE GAP/GATT/MTU, Giải phẫu HardFault (`CFSR`/`BFAR`/`addr2line`), BOR/IWDG/WWDG & Tối ưu Pin `µA`.
-            - **Hướng B (14/14 bài):** Linux Syscalls/`epoll`/`pthread`/IPC, 4 trụ cột Embedded Linux, `SocketCAN`/TCP Framing, U-Boot `TFTP+NFS`, Device Tree, LKM & Character/Platform Driver/`gpiod`, MMU/`ioremap`/`mmap`/DMA Coherent, Buildroot/Yocto, `systemd` & OTA A/B (`RAUC/Mender`), `dmesg/strace/gdbserver/valgrind`, CAN-FD/MISRA-C/UDS `ISO 14229`/ISO-TP & AUTOSAR Classic + HIL.
-          - **Mỗi bài học đều có cấu trúc giáo trình hoàn chỉnh:**
-            - 📑 **Thanh Mục lục nhảy nhanh từng chương** (đọc dài mượt trên cả Desktop & iPhone)
-            - 📖 **2–3 Chương lý thuyết phân tích sâu bản chất vật lý & silicon**
-            - 🧮 **Ví dụ tính toán / cấu hình thanh ghi số liệu thật**
-            - 🔧 **Tình huống lỗi thực tế trên mạch/Oscilloscope/GDB & cách bắt bệnh**
-            - 📚 **Nguồn sách & Application Note chuẩn quốc tế tham khảo**
-          - **Đi kèm trọn bộ:** Học viện PCB 12 Cấp + **🧱 Tab Stackup 2 · 4 · 6 · 8 Lớp (5 sơ đồ mặt cắt SVG)** + 22 Sổ tay + 38 Bài Code tay + 140 Quiz + 70 Phỏng vấn + Toàn bộ Không gian Tiếng Anh (A0 → Giao tiếp 25 chủ đề → TOEIC & IELTS 8.0+).
+          ### Điểm nâng cấp đột phá của bản `v30`
+          - **Mở rộng chuyên sâu gấp 5× toàn bộ 12 Cấp độ Thiết kế PCB (36 Chương chuyên sâu, ~9.400 ký tự giáo trình mới/cấp, kèm TOC nhảy nhanh + Bảng chuẩn + Ví dụ tính toán số liệu thật + Tình huống Debug tại Lab + Nguồn tham chiếu chuẩn quốc tế):**
+            1. **Cấp 1 (Schematic & ERC):** Kiến trúc phân cấp `IPC-2612`, Power Tree, Pin Electrical Types, Boot/Reset (`ST AN4488`, Espressif), Peer Review 12 điểm.
+            2. **Cấp 2 (Linh kiện & BOM):** MLCC Class I `C0G/NP0` vs Class II `X7R/X5R` **DC Bias** (*Murata SimSurfing*), `SRF`, tụ Tantalum/Electrolytic (Arrhenius), cuộn cảm `I_sat` vs `I_rms`, bẫy bão hòa Ferrite Bead, MOSFET `R_DS(on)` nóng & Derating (`IPC-9592B`).
+            3. **Cấp 3 (Footprint & SMT):** Toán học Land Pattern `IPC-7351B/C` (Level A/B/C), NSMD vs SMD, QFN `0.5mm` pitch (`TI SLUA271`), bề mặt **ENIG (`IPC-4552B`)** vs HASL vồng, lưới Paste Windowpane 50–70% & Stencil `IPC-7525` (`Area Ratio ≥ 0.66`), chống bia mộ & VIPPO.
+            4. **Cấp 4 (Floorplanning & Thạch anh):** Phân vùng chức năng & nhiệt (Henry Ott Ch. 17), điện cảm vòng gắn tụ Decoupling `L_mount` & bẫy Anti-Resonance (`ADI MT-101`, Eric Bogatin), Pierce Oscillator & Guard Ring (`ST AN2867`).
+            5. **Cấp 5 (Luật DRC & An toàn):** **IPC-2152** (hiện đại, có Plane tản nhiệt) vs **IPC-2221** + sụt áp **IR Drop**, Clearance vs Creepage (`IPC-2221B Table 6-1`, `TI SLUP419`, **`IEC 62368-1`** cho 230VAC + khoét rãnh Slot), Via Annular Ring `IPC-6012` Class 2 vs Class 3.
+            6. **Cấp 6 (Mạch Nguồn Buck/LDO):** Vật lý **Hot Loop `dI/dt`** & Ringing (`TI SNVA021`, `SLPA005`, `SLVA477`), Switch Node `dV/dt`, Kelvin Feedback Sense, Star Tie `PGND/AGND`, nhiệt LDO & chuỗi bảo vệ đầu vào công nghiệp.
+            7. **Cấp 7 (Mạch Số & Signal Integrity):** Thời gian sườn xung `t_r`, `f_knee = 0.5/t_r`, `L_crit`, Source Series Termination `R_s = Z_0 − R_out`, **Luật `3H` Crosstalk** (Eric Bogatin, Howard Johnson), I2C Pull-up `NXP UM10204` & Level Shifting `I_off`.
+            8. **Cấp 8 (Analog & Mixed-Signal):** Giải mã huyền thoại **`AGND` vs `DGND` (`ADI MT-031`)** — 1 Solid GND Plane + Functional Partitioning, Kelvin 4-Wire Sensing, Guard Ring đẳng thế (`TI SBOA204`), Thermoelectric EMF & ADC Charge Bucket `C0G` (`ADI AN-1142`).
+            9. **Cấp 9 (RF 2.4 GHz & Ăng-ten 50 Ω):** Microstrip vs **CPWG**, Via Fence `≤ λ_g/20`, tầng lọc hài `< -35 dB` + `π-Matching` (`Espressif`, `TI SWRA117/640`, `Nordic nWP017`, `Infineon AN91445`), Counterpoise GND & Detuning vỏ nhựa `100–200 MHz`.
+            10. **Cấp 10 (EMI/EMC & ESD):** Bức xạ DM vs **Common-Mode (`5 µA` trên cáp đã trượt FCC — Henry Ott)**, phương trình ESD **`TI SLVA680`** (`dI/dt = 40 A/ns`, Flow-Through `L₂ = 0`, multi-via `L₃`), Chassis GND & Pre-Compliance Near-Field Lab.
+            11. **Cấp 11 (High-Speed & PDN):** Microstrip vs Stripline, `90 Ω / 100 Ω / 50 Ω`, `Intra-Pair` vs `Inter-Pair Skew`, chống **Fiber Weave Effect** (`TI SPRAAR7`, `SLLA414`) & thiết kế PDN `Z_target` 4 tầng (Eric Bogatin).
+            12. **Cấp 12 (DFM/DFT & Bring-up):** `Gerber X2 / ODB++ / IPC-2581`, Netlist `IPC-D-356A`, Fiducial, chống **nứt gốm MLCC khi bẻ V-Cut** (*Murata*), và quy trình Bring-up 4 bước "0 khói — 0 cháy".
+          - **Nâng cấp Tab 🧱 Stackup 2 · 4 · 6 · 8 Lớp (+4 Định luật Điện từ học Cốt lõi):** Poynting Vector truyền trong điện môi, Điện dung liên phẳng `C_plane`, Return Via & Cộng hưởng Via Stub, Cân bằng đồng đối xứng `IPC-6012` + **Bảng trở kháng thực chiến JLCPCB (`7628` / `3313` / `2116`)**!
+          - **Nâng cấp 📏 Máy tính Luật PCB:** So sánh trực tiếp **IPC-2221 vs IPC-2152**, tính **Sụt áp IR Drop theo chiều dài `L`** và tra chính xác **IPC-2221B Table 6-1 (`B1 / B2 / B4`) + cảnh báo `IEC 62368-1`**!
+          - **Giữ trọn vẹn toàn bộ:** 70 Bài Giáo trình Nhúng (200 chương), 22 Sổ tay, 38 Bài Code tay, 140 Quiz, 70 Phỏng vấn, và Không gian Tiếng Anh A0 → IELTS 8.0+.
 
           ### Trọn bộ 3 file Offline
           - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline, tự lưu tiến độ mãi mãi.
@@ -192,12 +195,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study EN·EMB v29 (Giáo trình 200 Chương · 70/70 Bài Sâu · PCB 2-4-6-8L · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study EN·EMB v30 (Đại Giáo trình PCB 40 Chương Chuẩn IPC/TI/ADI/Ott · 200 Chương Nhúng · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study EN·EMB v29 (Giáo trình 200 Chương · 70/70 Bài Sâu · PCB 2-4-6-8L · IPA · EXE · ZIP)" \
+              --title "Study EN·EMB v30 (Đại Giáo trình PCB 40 Chương Chuẩn IPC/TI/ADI/Ott · 200 Chương Nhúng · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi

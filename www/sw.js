@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-english-offline-v29';
+const CACHE_NAME = 'study-english-offline-v30';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -53,8 +53,11 @@ const CORE_ASSETS = [
   './js/data/embedded-interview-quiz.js?v=29',
   './js/data/embedded-v24-pack.js?v=29',
   './js/data/embedded-v25-pack.js?v=29',
-  './js/data/embedded-pcb-academy.js?v=29',
-  './js/data/embedded-pcb-stackups.js?v=29',
+  './js/data/embedded-pcb-academy.js?v=30',
+  './js/data/embedded-pcb-stackups.js?v=30',
+  './js/data/embedded-pcb-textbook-1.js?v=30',
+  './js/data/embedded-pcb-textbook-2.js?v=30',
+  './js/data/embedded-pcb-stackup-deep.js?v=30',
   './js/data/embedded-v28-mastery.js?v=29',
   './js/data/embedded-textbook-e1.js?v=29',
   './js/data/embedded-textbook-e2.js?v=29',
@@ -79,8 +82,8 @@ const CORE_ASSETS = [
   './js/components/club.js',
   './js/components/mistake-vault.js?v=29',
   './js/components/settings.js?v=29',
-  './js/components/embedded-view.js?v=29',
-  './js/app.js?v=29'
+  './js/components/embedded-view.js?v=30',
+  './js/app.js?v=29',
 ];
 
 self.addEventListener('install', (event) => {

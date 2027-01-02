@@ -56,6 +56,7 @@ window.LexiApp.views = window.LexiApp.views || {};
     const lessonPages = window.LexiApp.EMBEDDED_LESSON_PAGES || null;
     const ivKit = window.LexiApp.EMBEDDED_INTERVIEW_KIT || { questions: [], handbooks: [] };
     const pcbData = window.LexiApp.EMBEDDED_PCB_ACADEMY || null;
+    const pcbTextbook = window.LexiApp.EMBEDDED_PCB_TEXTBOOK || {};
     if (!data) {
       container.innerHTML = '<div class="card"><p>Không tải được dữ liệu Kỹ thuật Nhúng.</p></div>';
       return;
@@ -77,12 +78,13 @@ window.LexiApp.views = window.LexiApp.views || {};
     let activeTab = (params && params.tab) || 'roadmap';
     let roadmapSub = (params && params.tab === 'roadmap' && params.sub) || 'lessons'; // 'lessons' | 'handbooks' | 'gate' | 'resources'
     let pcbSub = (params && params.tab === 'pcb' && params.sub) || 'levels'; // 'levels' | 'stackup' | 'eda' | 'calc' | 'checklist'
-    let pcbStackupTab = 'all'; // 'all' | '2L' | '4L' | '6L' | '8L' | 'rules'
-    let pcbLevelFilter = 'all';
+    let pcbStackupTab = 'all'; // 'all' | 'em' | '2L' | '4L' | '6L' | '8L' | 'rules'
+    let pcbLevelFilter = 'pcb-l1';
     let pcbCalcCurr = 1.5;
     let pcbCalcOz = 1;
     let pcbCalcTemp = 10;
     let pcbCalcVolt = 12;
+    let pcbCalcLen = 50;
     let trackFilter = (params && params.track) || 'all';
     let swSubTab = 'software'; // 'software' | 'kits'
     let swGroup = 'all';
@@ -1434,24 +1436,46 @@ window.LexiApp.views = window.LexiApp.views || {};
         return '<div class="card"><p>Không tải được dữ liệu Học viện Thiết kế PCB.</p></div>';
       }
       const levels = pcbData.levels || [];
-      const filteredLevels = pcbLevelFilter === 'all' ? levels : levels.filter((lv) => lv.id === pcbLevelFilter);
+      const selectedLv = pcbLevelFilter === 'all' ? null : (levels.find((lv) => lv.id === pcbLevelFilter) || levels[0]);
       const checks = pcbData.checklist || [];
       const checksDone = checks.filter((c) => embState.pcbChecks && embState.pcbChecks[c.id]).length;
+      const totalPcbChapters = levels.reduce((acc, lv) => acc + ((pcbTextbook[lv.id] && pcbTextbook[lv.id].chapters) ? pcbTextbook[lv.id].chapters.length : 0), 0);
 
-      // IPC-2221 Trace Width Calculation (External vs Internal)
+      // IPC-2221 (conservative) vs IPC-2152 (modern with nearby copper plane heat-sinking) + IR Drop + IPC-2221B Table 6-1
       const I = Math.max(0.05, Number(pcbCalcCurr) || 1.0);
       const oz = Math.max(0.5, Number(pcbCalcOz) || 1);
       const dT = Math.max(5, Number(pcbCalcTemp) || 10);
       const V = Math.max(1, Number(pcbCalcVolt) || 12);
+      const Lmm = Math.max(1, Number(pcbCalcLen) || 50);
       const thicknessMil = oz * 1.378;
-      const areaExt = Math.pow(I / (0.048 * Math.pow(dT, 0.44)), 1 / 0.725);
-      const areaInt = Math.pow(I / (0.024 * Math.pow(dT, 0.44)), 1 / 0.725);
-      const wExtMil = areaExt / thicknessMil;
-      const wIntMil = areaInt / thicknessMil;
-      const wExtMm = Math.max(0.15, wExtMil * 0.0254);
-      const wIntMm = Math.max(0.15, wIntMil * 0.0254);
+      const areaExt2221 = Math.pow(I / (0.048 * Math.pow(dT, 0.44)), 1 / 0.725);
+      const areaInt2221 = Math.pow(I / (0.024 * Math.pow(dT, 0.44)), 1 / 0.725);
+      const wExtMm = Math.max(0.15, (areaExt2221 / thicknessMil) * 0.0254);
+      const wIntMm = Math.max(0.15, (areaInt2221 / thicknessMil) * 0.0254);
+      // IPC-2152 approximation (FR-4 with nearby copper plane within ~0.5mm heat-sinking)
+      const wExt2152Mm = Math.max(0.15, wExtMm * 0.62);
+      const wInt2152Mm = Math.max(0.15, wExt2152Mm * 1.28);
+      // Copper resistance & IR drop at T = 25 + dT (°C) using IPC-2221 width
+      const tCopperM = oz * 35e-6;
+      const rhoHot = 1.724e-8 * (1 + 0.00393 * dT);
+      const traceResOhm = rhoHot * (Lmm / 1000) / ((wExtMm / 1000) * tCopperM);
+      const vDropMv = traceResOhm * I * 1000;
       const recVias = Math.max(1, Math.ceil(I / 0.5));
-      const recClearance = V <= 15 ? '0.15 – 0.20 mm (6–8 mil)' : V <= 50 ? '0.25 – 0.40 mm' : V <= 100 ? '0.60 – 1.00 mm' : '≥ 2.50 – 4.00 mm (+ Cắt rãnh cách ly!)';
+      // IPC-2221B Table 6-1 exact columns (B1 internal, B2 bare external ≤3050m, B4 permanent polymer coated)
+      let clrB1 = 0.05, clrB2 = 0.10, clrB4 = 0.05;
+      if (V <= 15) { clrB1 = 0.05; clrB2 = 0.10; clrB4 = 0.05; }
+      else if (V <= 30) { clrB1 = 0.05; clrB2 = 0.10; clrB4 = 0.05; }
+      else if (V <= 50) { clrB1 = 0.10; clrB2 = 0.60; clrB4 = 0.13; }
+      else if (V <= 100) { clrB1 = 0.10; clrB2 = 0.60; clrB4 = 0.13; }
+      else if (V <= 150) { clrB1 = 0.20; clrB2 = 0.60; clrB4 = 0.40; }
+      else if (V <= 300) { clrB1 = 0.20; clrB2 = 1.25; clrB4 = 0.40; }
+      else if (V <= 500) { clrB1 = 0.25; clrB2 = 2.50; clrB4 = 0.80; }
+      else {
+        const extra = V - 500;
+        clrB1 = 0.25 + extra * 0.00025;
+        clrB2 = 2.50 + extra * 0.005;
+        clrB4 = 0.80 + extra * 0.00305;
+      }
 
       return `
         <div class="flex-col gap-4">
@@ -1461,13 +1485,16 @@ window.LexiApp.views = window.LexiApp.views || {};
                 <h3 class="card-title" style="margin:0;">🔌 ${esc(pcbData.title)}</h3>
                 <p class="text-xs text-muted" style="margin:0.2rem 0 0 0;">${esc(pcbData.subtitle)}</p>
               </div>
-              <span class="badge badge-cyan">Checklist đặt xưởng: ${checksDone}/${checks.length}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge badge-blue">📚 ${totalPcbChapters} Chương chuẩn IPC · TI · ADI · Ott</span>
+                <span class="badge badge-cyan">Checklist đặt xưởng: ${checksDone}/${checks.length}</span>
+              </div>
             </div>
             <div class="tabs sub-tabs" role="tablist" aria-label="Mục con Học viện Thiết kế Mạch PCB">
-              <button type="button" role="tab" class="tab-btn ${pcbSub === 'levels' ? 'active' : ''}" data-pcb-sub="levels">📐 ${levels.length} Cấp độ &amp; ${levels.length} Hình minh họa</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'levels' ? 'active' : ''}" data-pcb-sub="levels">📐 ${levels.length} Cấp độ (${totalPcbChapters} Chương)</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'stackup' ? 'active' : ''}" data-pcb-sub="stackup">🧱 Stackup 2 · 4 · 6 · 8 Lớp</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'eda' ? 'active' : ''}" data-pcb-sub="eda">🛠 EasyEDA · KiCad · Altium · Cadence</button>
-              <button type="button" role="tab" class="tab-btn ${pcbSub === 'calc' ? 'active' : ''}" data-pcb-sub="calc">📏 Máy tính Luật PCB (IPC-2221)</button>
+              <button type="button" role="tab" class="tab-btn ${pcbSub === 'calc' ? 'active' : ''}" data-pcb-sub="calc">📏 Máy tính IPC-2221 / IPC-2152</button>
               <button type="button" role="tab" class="tab-btn ${pcbSub === 'checklist' ? 'active' : ''}" data-pcb-sub="checklist">✅ Checklist ${checks.length} điểm (${checksDone}/${checks.length})</button>
             </div>
           </section>
@@ -1475,7 +1502,8 @@ window.LexiApp.views = window.LexiApp.views || {};
           ${pcbSub === 'stackup' && pcbData.stackupStudio ? (() => {
             const st = pcbData.stackupStudio;
             const guides = st.layerGuides || [];
-            const showGuides = pcbStackupTab === 'all' ? guides : guides.filter((g) => g.id === pcbStackupTab);
+            const showEm = pcbStackupTab === 'all' || pcbStackupTab === 'em';
+            const showGuides = pcbStackupTab === 'all' ? guides : (pcbStackupTab === 'em' || pcbStackupTab === 'rules' ? [] : guides.filter((g) => g.id === pcbStackupTab));
             const showRules = pcbStackupTab === 'all' || pcbStackupTab === 'rules';
             return `
               <section class="card flex-col gap-3" style="border-left:4px solid #6366f1;">
@@ -1484,13 +1512,60 @@ window.LexiApp.views = window.LexiApp.views || {};
                   <p class="text-xs text-muted mt-1" style="margin-bottom:0; line-height:1.55;">${fmtRich(st.subtitle)}</p>
                 </div>
                 <div class="flex gap-2 flex-wrap">
-                  <button type="button" class="btn btn-sm ${pcbStackupTab === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="all">Tất cả 2 · 4 · 6 · 8 Lớp + Luật Liên tầng</button>
+                  <button type="button" class="btn btn-sm ${pcbStackupTab === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="all">Tất cả 2 · 4 · 6 · 8 Lớp</button>
+                  <button type="button" class="btn btn-sm ${pcbStackupTab === 'em' ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="em">⚛️ Điện từ học &amp; Bảng JLCPCB</button>
                   ${guides.map((g) => `<button type="button" class="btn btn-sm ${pcbStackupTab === g.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-stackup="${esc(g.id)}">${esc(g.tabLabel)}</button>`).join('')}
                   <button type="button" class="btn btn-sm ${pcbStackupTab === 'rules' ? 'btn-amber' : 'btn-ghost'}" data-pcb-stackup="rules">⚡ 6 Luật Liên tầng &amp; So sánh</button>
                 </div>
               </section>
 
               <div class="flex-col gap-4">
+                ${showEm && st.emFoundation ? `
+                  <article class="card flex-col gap-3" style="border-left:4px solid #0ea5e9;">
+                    <div>
+                      <span class="badge badge-blue">⚛️ Lý thuyết Cốt lõi · Rick Hartley · Henry Ott · Eric Bogatin</span>
+                      <h4 class="card-title mt-2" style="margin-bottom:0.2rem; font-size:1.05rem;">${esc(st.emFoundation.title)}</h4>
+                      <p class="text-xs text-muted" style="margin:0; line-height:1.55;">${fmtRich(st.emFoundation.subtitle)}</p>
+                    </div>
+                    <div class="flex-col gap-3">
+                      ${(st.emFoundation.chapters || []).map((ch, idx) => `
+                        <section class="emb-tb-chapter">
+                          <div class="emb-tb-chapter-hd">
+                            <span class="badge badge-cyan">Định luật ${idx + 1}</span>
+                            <h5 style="margin:0; font-size:0.95rem;">${fmtRich(ch.title)}</h5>
+                          </div>
+                          <div class="emb-tb-body">
+                            ${(ch.body || []).map((p) => `<p class="emb-tb-prose">${fmtRich(p)}</p>`).join('')}
+                          </div>
+                        </section>
+                      `).join('')}
+                    </div>
+                    ${st.emFoundation.fabTable ? `
+                      <div class="flex-col gap-2">
+                        <strong class="text-sm">🏭 ${fmtRich(st.emFoundation.fabTable.title)}</strong>
+                        <div class="emb-table-wrap">
+                          <table class="emb-table">
+                            <thead><tr>${st.emFoundation.fabTable.headers.map((h) => `<th>${fmtRich(h)}</th>`).join('')}</tr></thead>
+                            <tbody>
+                              ${st.emFoundation.fabTable.rows.map((row) => `
+                                <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${fmtRich(cell)}</strong>` : fmtRich(cell)}</td>`).join('')}</tr>
+                              `).join('')}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ` : ''}
+                    ${st.emFoundation.references && st.emFoundation.references.length ? `
+                      <div class="emb-meta-box" style="background:var(--bg-surface-muted);">
+                        <strong class="text-xs">📚 Nguồn tài liệu chuẩn quốc tế:</strong>
+                        <ul style="margin:0.3rem 0 0 0; padding-left:1.15rem; font-size:0.8rem; line-height:1.55;">
+                          ${st.emFoundation.references.map((r) => `<li>${esc(r)}</li>`).join('')}
+                        </ul>
+                      </div>
+                    ` : ''}
+                  </article>
+                ` : ''}
+
                 ${showGuides.map((g) => `
                   <article class="card flex-col gap-3" style="border-left:4px solid ${g.id === '8L' ? '#dc2626' : g.id === '6L' ? '#9333ea' : g.id === '4L' ? '#2563eb' : 'var(--accent-cyan)'};">
                     <div class="flex items-center gap-2 flex-wrap">
@@ -1509,6 +1584,20 @@ window.LexiApp.views = window.LexiApp.views || {};
                       ${g.svg}
                       <figcaption class="pcb-svg-caption"><strong>Mặt cắt Stackup trực quan:</strong> ${esc(g.svgCaption)}</figcaption>
                     </figure>
+
+                    ${g.deepNote ? `
+                      <div class="emb-tb-chapter" style="padding:0.85rem 1rem;">
+                        <strong class="text-sm" style="color:var(--accent-cyan);">🔬 Phân tích Kỹ thuật Chuyên sâu (${esc(g.id)}):</strong>
+                        <p class="emb-tb-prose mt-1" style="margin-bottom:0;">${fmtRich(g.deepNote)}</p>
+                      </div>
+                    ` : ''}
+
+                    ${g.workedCalc ? `
+                      <div class="emb-tb-worked">
+                        <strong class="text-sm">🧮 Kiểm chứng Số liệu Thực tế (${esc(g.id)}):</strong>
+                        <p class="emb-tb-prose mt-1" style="margin-bottom:0;">${fmtRich(g.workedCalc)}</p>
+                      </div>
+                    ` : ''}
 
                     <div class="flex-col gap-2">
                       <strong class="text-sm">📋 So sánh các Cấu trúc Xếp lớp Thực tế:</strong>
@@ -1552,7 +1641,7 @@ window.LexiApp.views = window.LexiApp.views || {};
                     <div class="grid-2">
                       ${(st.interLayerRules || []).map((r) => `
                         <div class="emb-meta-box" style="padding:0.75rem; background:var(--bg-surface-muted); border-color:var(--border-strong);">
-                          <strong style="font-size:0.86rem;">${esc(r.title)}</strong>
+                          <strong style="font-size:0.86rem;">${fmtRich(r.title)}</strong>
                           <div class="text-xs mt-1" style="line-height:1.58;">${fmtRich(r.desc)}</div>
                         </div>
                       `).join('')}
@@ -1575,49 +1664,171 @@ window.LexiApp.views = window.LexiApp.views || {};
                 ` : ''}
               </div>
             `;
-          })() : pcbSub === 'levels' ? `
-            <div class="flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm ${pcbLevelFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="all">Tất cả ${levels.length} Cấp độ</button>
-              ${levels.map((lv) => `<button type="button" class="btn btn-sm ${pcbLevelFilter === lv.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="${esc(lv.id)}">Cấp ${lv.num}</button>`).join('')}
-            </div>
-            <div class="flex-col gap-4">
-              ${filteredLevels.map((lv) => `
-                <article class="card flex-col gap-3" style="border-left:4px solid ${lv.num >= 9 ? '#dc2626' : lv.num >= 6 ? '#6366f1' : 'var(--accent-cyan)'};">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="badge ${lv.num >= 9 ? 'badge-red' : lv.num >= 6 ? 'badge-blue' : 'badge-cyan'}">${esc(lv.badge)}</span>
-                      <span class="badge badge-neutral">${esc(lv.tier)}</span>
+          })() : pcbSub === 'levels' ? (() => {
+            const navBar = `
+              <div class="flex gap-2 flex-wrap" id="pcb-level-top">
+                <button type="button" class="btn btn-sm ${pcbLevelFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="all">📋 Danh mục ${levels.length} Cấp</button>
+                ${levels.map((lv) => `<button type="button" class="btn btn-sm ${pcbLevelFilter === lv.id ? 'btn-primary' : 'btn-ghost'}" data-pcb-lv="${esc(lv.id)}">Cấp ${lv.num}</button>`).join('')}
+              </div>
+            `;
+            if (!selectedLv) {
+              return `
+                ${navBar}
+                <div class="grid-2">
+                  ${levels.map((lv) => {
+                    const tb = pcbTextbook[lv.id] || null;
+                    const chs = (tb && tb.chapters) || [];
+                    return `
+                      <article class="card flex-col gap-2" style="border-left:4px solid ${lv.num >= 9 ? '#dc2626' : lv.num >= 6 ? '#6366f1' : 'var(--accent-cyan)'}; justify-content:space-between;">
+                        <div class="flex-col gap-2">
+                          <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="badge ${lv.num >= 9 ? 'badge-red' : lv.num >= 6 ? 'badge-blue' : 'badge-cyan'}">${esc(lv.badge)}</span>
+                            <span class="badge badge-neutral">📚 ${chs.length} chương · ~${tb ? tb.readMins : 15}p</span>
+                          </div>
+                          <h4 class="card-title" style="margin:0; font-size:0.96rem; line-height:1.4;">Cấp ${lv.num}: ${esc(lv.title)}</h4>
+                          ${chs.length ? `
+                            <ul style="margin:0; padding-left:1.05rem; font-size:0.8rem; color:var(--ink-secondary); display:flex; flex-direction:column; gap:0.2rem; line-height:1.45;">
+                              ${chs.map((c) => `<li>${fmtRich(c.title)}</li>`).join('')}
+                            </ul>
+                          ` : ''}
+                        </div>
+                        <div class="mt-2">
+                          <button type="button" class="btn btn-sm btn-primary" data-pcb-lv="${esc(lv.id)}" style="width:100%;">📖 Đọc giáo trình chuyên sâu + Hình SVG →</button>
+                        </div>
+                      </article>
+                    `;
+                  }).join('')}
+                </div>
+              `;
+            }
+
+            const lv = selectedLv;
+            const lvIdx = levels.findIndex((x) => x.id === lv.id);
+            const prevLv = lvIdx > 0 ? levels[lvIdx - 1] : null;
+            const nextLv = lvIdx >= 0 && lvIdx < levels.length - 1 ? levels[lvIdx + 1] : null;
+            const tb = pcbTextbook[lv.id] || null;
+            const chs = (tb && tb.chapters) || [];
+
+            return `
+              ${navBar}
+              <article class="card flex-col gap-4" style="border-left:4px solid ${lv.num >= 9 ? '#dc2626' : lv.num >= 6 ? '#6366f1' : 'var(--accent-cyan)'};">
+                <div class="flex-col gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="badge ${lv.num >= 9 ? 'badge-red' : lv.num >= 6 ? 'badge-blue' : 'badge-cyan'}">${esc(lv.badge)}</span>
+                    <span class="badge badge-neutral">${esc(lv.tier)}</span>
+                    ${tb ? `<span class="badge badge-green">📚 ${chs.length} chương · ~${tb.readMins} phút đọc · Chuẩn quốc tế</span>` : ''}
+                  </div>
+                  <h4 class="card-title" style="margin:0; font-size:1.12rem; line-height:1.4;">Cấp độ ${lv.num}: ${esc(lv.title)}</h4>
+                </div>
+
+                ${tb ? `
+                  <nav class="emb-tb-toc" aria-label="Mục lục nhảy nhanh giáo trình PCB">
+                    <span class="emb-tb-toc-label">📑 Mục lục nhanh:</span>
+                    <button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-why">💡 Bản chất</button>
+                    <button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-svg">🖼 Hình SVG</button>
+                    ${chs.map((_, ci) => `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-ch-${ci + 1}">📖 Chương ${ci + 1}</button>`).join('')}
+                    ${tb.specTable ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-spec">📊 Bảng chuẩn</button>` : ''}
+                    ${tb.workedExample ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-worked">🧮 Tính toán</button>` : ''}
+                    ${tb.debugCase ? `<button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-debug">🔧 Debug thực tế</button>` : ''}
+                    <button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-eda">🛠 4 Phần mềm EDA</button>
+                    <button type="button" class="emb-tb-toc-btn" data-scroll-sec="pcb-sec-refs">📚 Nguồn chuẩn</button>
+                  </nav>
+                ` : ''}
+
+                <div class="pcb-why-box" id="pcb-sec-why">
+                  <strong>💡 ${fmtRich(lv.whyTitle)}</strong>
+                  <div class="mt-1">${fmtRich(lv.whyText)}</div>
+                </div>
+
+                <figure class="pcb-svg-box" style="margin:0;" id="pcb-sec-svg">
+                  ${lv.svg}
+                  <figcaption class="pcb-svg-caption"><strong>Minh họa trực quan:</strong> ${esc(lv.svgCaption)}</figcaption>
+                </figure>
+
+                ${chs.length ? `
+                  <div class="flex-col gap-3">
+                    ${chs.map((ch, ci) => `
+                      <section class="emb-tb-chapter" id="pcb-sec-ch-${ci + 1}">
+                        <div class="emb-tb-chapter-hd">
+                          <span class="badge badge-cyan">Chương ${ci + 1}/${chs.length}</span>
+                          <h5 style="margin:0; font-size:0.98rem; line-height:1.4;">${fmtRich(ch.title)}</h5>
+                        </div>
+                        <div class="emb-tb-body">
+                          ${(ch.body || []).map((p) => `<p class="emb-tb-prose">${fmtRich(p)}</p>`).join('')}
+                        </div>
+                      </section>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                ${tb && tb.specTable ? `
+                  <section class="flex-col gap-2" id="pcb-sec-spec">
+                    <strong class="text-sm">📊 ${fmtRich(tb.specTable.title)}</strong>
+                    <div class="emb-table-wrap">
+                      <table class="emb-table">
+                        <thead><tr>${tb.specTable.headers.map((h) => `<th>${fmtRich(h)}</th>`).join('')}</tr></thead>
+                        <tbody>
+                          ${tb.specTable.rows.map((row) => `
+                            <tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${fmtRich(cell)}</strong>` : fmtRich(cell)}</td>`).join('')}</tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-                  <h4 class="card-title" style="margin:0; font-size:1.05rem;">Cấp độ ${lv.num}: ${esc(lv.title)}</h4>
+                  </section>
+                ` : ''}
 
-                  <div class="pcb-why-box">
-                    <strong>💡 ${esc(lv.whyTitle)}</strong>
-                    <div class="mt-1">${fmtRich(lv.whyText)}</div>
-                  </div>
+                ${tb && tb.workedExample ? `
+                  <section class="emb-tb-worked" id="pcb-sec-worked">
+                    <strong class="text-sm">🧮 ${fmtRich(tb.workedExample.title)}</strong>
+                    <ol style="margin:0.5rem 0 0.5rem 0; padding-left:1.25rem; display:flex; flex-direction:column; gap:0.4rem; font-size:0.86rem; line-height:1.6;">
+                      ${(tb.workedExample.steps || []).map((s) => `<li>${fmtRich(s)}</li>`).join('')}
+                    </ol>
+                    <div class="text-sm" style="padding-top:0.45rem; border-top:1px dashed var(--border-strong);"><strong>✅ Kết luận thiết kế:</strong> ${fmtRich(tb.workedExample.result)}</div>
+                  </section>
+                ` : ''}
 
-                  <figure class="pcb-svg-box" style="margin:0;">
-                    ${lv.svg}
-                    <figcaption class="pcb-svg-caption"><strong>Minh họa trực quan:</strong> ${esc(lv.svgCaption)}</figcaption>
-                  </figure>
+                ${tb && tb.debugCase ? `
+                  <section class="emb-tb-debug" id="pcb-sec-debug">
+                    <strong class="text-sm">🔧 ${fmtRich(tb.debugCase.title)}</strong>
+                    <div class="flex-col gap-2 mt-2" style="font-size:0.86rem; line-height:1.6;">
+                      <div><strong>⚡ Triệu chứng đo tại Lab:</strong> ${fmtRich(tb.debugCase.symptom)}</div>
+                      <div><strong>🔍 Nguyên nhân gốc rễ:</strong> ${fmtRich(tb.debugCase.rootCause)}</div>
+                      <div><strong>🛠 Cách xử lý triệt để:</strong> ${fmtRich(tb.debugCase.fix)}</div>
+                    </div>
+                  </section>
+                ` : ''}
 
-                  <div class="flex-col gap-2">
-                    <strong class="text-sm">📋 Bộ Luật &amp; Nguyên Tắc Bắt Buộc Ghi Nhớ:</strong>
-                    <ul style="margin:0; padding-left:1.2rem; display:flex; flex-direction:column; gap:0.35rem; font-size:0.86rem; line-height:1.58;">
-                      ${(lv.rules || []).map((r) => `<li>${fmtRich(r)}</li>`).join('')}
+                <div class="flex-col gap-2">
+                  <strong class="text-sm">📋 Tóm tắt Bộ Luật Bắt Buộc Ghi Nhớ:</strong>
+                  <ul style="margin:0; padding-left:1.2rem; display:flex; flex-direction:column; gap:0.35rem; font-size:0.86rem; line-height:1.58;">
+                    ${(lv.rules || []).map((r) => `<li>${fmtRich(r)}</li>`).join('')}
+                  </ul>
+                </div>
+
+                <div class="emb-meta-box" id="pcb-sec-eda" style="background:var(--bg-surface-muted); border-color:var(--border-strong);">
+                  <strong>🛠 Cách thao tác trực tiếp trên EasyEDA · KiCad · Altium Designer · Cadence EDA:</strong>
+                  <ul style="margin:0.35rem 0 0 0; padding-left:1.15rem; display:flex; flex-direction:column; gap:0.3rem; font-size:0.84rem; line-height:1.58;">
+                    ${(lv.edaNotes || []).map((n) => `<li>${fmtRich(n)}</li>`).join('')}
+                  </ul>
+                </div>
+
+                ${tb && tb.references && tb.references.length ? `
+                  <div class="emb-meta-box" id="pcb-sec-refs" style="background:var(--bg-surface-muted);">
+                    <strong class="text-xs">📚 Nguồn tài liệu chuẩn quốc tế đã đối chiếu:</strong>
+                    <ul style="margin:0.3rem 0 0 0; padding-left:1.15rem; font-size:0.81rem; line-height:1.58;">
+                      ${tb.references.map((r) => `<li>${esc(r)}</li>`).join('')}
                     </ul>
                   </div>
+                ` : ''}
 
-                  <div class="emb-meta-box" style="background:var(--bg-surface-muted); border-color:var(--border-strong);">
-                    <strong>🛠 Cách thao tác trực tiếp trên EasyEDA · KiCad · Altium Designer · Cadence EDA:</strong>
-                    <ul style="margin:0.35rem 0 0 0; padding-left:1.15rem; display:flex; flex-direction:column; gap:0.3rem; font-size:0.83rem; line-height:1.55;">
-                      ${(lv.edaNotes || []).map((n) => `<li>${fmtRich(n)}</li>`).join('')}
-                    </ul>
-                  </div>
-                </article>
-              `).join('')}
-            </div>
-          ` : pcbSub === 'eda' ? `
+                <div class="flex items-center justify-between flex-wrap gap-2" style="padding-top:0.75rem; border-top:1px solid var(--border-subtle);">
+                  ${prevLv ? `<button type="button" class="btn btn-sm btn-ghost" data-pcb-lv="${esc(prevLv.id)}" data-pcb-scrolltop="1">← Cấp ${prevLv.num}: ${esc(prevLv.badge.replace(/^Cấp \d+ · /, ''))}</button>` : '<span></span>'}
+                  <button type="button" class="btn btn-sm btn-ghost" data-pcb-lv="all" data-pcb-scrolltop="1">📋 Danh mục 12 Cấp</button>
+                  ${nextLv ? `<button type="button" class="btn btn-sm btn-primary" data-pcb-lv="${esc(nextLv.id)}" data-pcb-scrolltop="1">Cấp ${nextLv.num}: ${esc(nextLv.badge.replace(/^Cấp \d+ · /, ''))} →</button>` : '<span></span>'}
+                </div>
+              </article>
+            `;
+          })() : pcbSub === 'eda' ? `
             <section class="card flex-col gap-3">
               <div class="pcb-why-box">
                 <strong>🧭 Định hướng chọn phần mềm thông minh (không học lan man):</strong>
@@ -1639,8 +1850,8 @@ window.LexiApp.views = window.LexiApp.views || {};
           ` : pcbSub === 'calc' ? `
             <section class="card flex-col gap-4">
               <div>
-                <h4 class="card-title" style="margin:0;">📏 Máy tính Thông số Luật PCB Chuẩn IPC-2221</h4>
-                <p class="text-xs text-muted mt-1">Nhập dòng điện, độ dày đồng, độ tăng nhiệt cho phép và điện áp để ra ngay thông số cài vào <strong>EasyEDA Design Rules / KiCad Constraints / Altium Rules / Cadence Constraint Manager</strong>.</p>
+                <h4 class="card-title" style="margin:0;">📏 Máy tính Luật PCB Chuẩn IPC-2221B · IPC-2152 &amp; Sụt áp IR Drop</h4>
+                <p class="text-xs text-muted mt-1">So sánh trực tiếp chuẩn bảo thủ <strong>IPC-2221</strong>, chuẩn hiện đại có Plane tản nhiệt <strong>IPC-2152</strong>, kiểm tra <strong>Sụt áp IR Drop</strong> và tra bảng khe hở <strong>IPC-2221B Table 6-1</strong> (B1 / B2 / B4).</p>
               </div>
               <div class="pcb-calc-grid">
                 <div class="form-field">
@@ -1663,26 +1874,35 @@ window.LexiApp.views = window.LexiApp.views || {};
                   </select>
                 </div>
                 <div class="form-field">
-                  <label class="form-label" for="pcb-calc-volt">Điện áp đỉnh (V)</label>
-                  <input id="pcb-calc-volt" type="number" step="1" min="1" max="500" class="input" value="${pcbCalcVolt}" />
+                  <label class="form-label" for="pcb-calc-len">Chiều dài dây L (mm)</label>
+                  <input id="pcb-calc-len" type="number" step="5" min="1" max="1000" class="input" value="${pcbCalcLen}" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="pcb-calc-volt">Điện áp đỉnh DC/AC Peak (V)</label>
+                  <input id="pcb-calc-volt" type="number" step="1" min="1" max="1000" class="input" value="${pcbCalcVolt}" />
                 </div>
               </div>
 
               <div class="pcb-calc-results">
                 <div class="pcb-calc-metric">
-                  <span class="text-xs text-muted">Bề rộng dây lớp NGOÀI (Top / Bottom)</span>
+                  <span class="text-xs text-muted">Bề rộng dây chuẩn IPC-2221 (Bảo thủ)</span>
                   <strong>${wExtMm.toFixed(2)} mm (${(wExtMm / 0.0254).toFixed(1)} mil)</strong>
-                  <span class="text-xs text-muted">Lớp trong (L2/L3): <b>${wIntMm.toFixed(2)} mm</b> (tản nhiệt kém hơn lớp ngoài)</span>
+                  <span class="text-xs text-muted">Lớp trong IPC-2221: <b>${wIntMm.toFixed(2)} mm</b></span>
                 </div>
                 <div class="pcb-calc-metric">
-                  <span class="text-xs text-muted">Số Via song song tối thiểu (lỗ 0.3mm)</span>
-                  <strong>${recVias} Via song song</strong>
-                  <span class="text-xs text-muted">Định mức an toàn ~0.5A / Via 0.3mm drill (0.6mm OD)</span>
+                  <span class="text-xs text-muted">Bề rộng dây chuẩn IPC-2152 (Có GND Plane gần)</span>
+                  <strong style="color:var(--status-success);">${wExt2152Mm.toFixed(2)} mm (${(wExt2152Mm / 0.0254).toFixed(1)} mil)</strong>
+                  <span class="text-xs text-muted">Lớp trong IPC-2152: <b>${wInt2152Mm.toFixed(2)} mm</b> (plane tản nhiệt +40–60%)</span>
                 </div>
                 <div class="pcb-calc-metric">
-                  <span class="text-xs text-muted">Khe hở Clearance tối thiểu (${V}V)</span>
-                  <strong style="font-size:1.05rem;">${recClearance}</strong>
-                  <span class="text-xs text-muted">Áp dụng giữa 2 dây khác Net để chống phóng điện &amp; chập thiếc</span>
+                  <span class="text-xs text-muted">Điện trở dây &amp; Sụt áp IR Drop (L = ${Lmm} mm)</span>
+                  <strong style="color:${vDropMv > 50 ? 'var(--accent-amber)' : 'var(--accent-cyan)'};">${vDropMv.toFixed(1)} mV (${(traceResOhm * 1000).toFixed(1)} mΩ)</strong>
+                  <span class="text-xs text-muted">Số Via 0.3mm song song tối thiểu: <b>${recVias} Via</b> (~0.5A/via)</span>
+                </div>
+                <div class="pcb-calc-metric">
+                  <span class="text-xs text-muted">Khoảng hở IPC-2221B Table 6-1 (${V} V peak)</span>
+                  <strong style="font-size:1.0rem;">B2 trần: ${clrB2.toFixed(2)} mm · B1 trong: ${clrB1.toFixed(2)} mm</strong>
+                  <span class="text-xs text-muted">B4 phủ polymer: <b>${clrB4.toFixed(2)} mm</b>${V >= 50 ? ' · ⚠ Điện lưới 230VAC (325Vp) bắt buộc áp dụng IEC 62368-1 (Reinforced ≥ 6.4 mm + khoét rãnh)!' : ' · Nên giữ tối thiểu 0.15–0.20 mm theo DRC xưởng'}</span>
                 </div>
               </div>
             </section>
@@ -2282,8 +2502,13 @@ window.LexiApp.views = window.LexiApp.views || {};
       });
       container.querySelectorAll('[data-pcb-lv]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          const shouldScroll = btn.getAttribute('data-pcb-scrolltop') === '1' || pcbLevelFilter === 'all';
           pcbLevelFilter = btn.getAttribute('data-pcb-lv');
           paint();
+          if (shouldScroll) {
+            const topEl = document.getElementById('pcb-level-top');
+            if (topEl) topEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         });
       });
       container.querySelectorAll('[data-pcb-stackup]').forEach((btn) => {
@@ -2303,6 +2528,7 @@ window.LexiApp.views = window.LexiApp.views || {};
         ['#pcb-calc-curr', (v) => { pcbCalcCurr = Number(v) || 0.1; }],
         ['#pcb-calc-oz', (v) => { pcbCalcOz = Number(v) || 1; }],
         ['#pcb-calc-temp', (v) => { pcbCalcTemp = Number(v) || 10; }],
+        ['#pcb-calc-len', (v) => { pcbCalcLen = Number(v) || 50; }],
         ['#pcb-calc-volt', (v) => { pcbCalcVolt = Number(v) || 5; }]
       ].forEach(([sel, setter]) => {
         const el = container.querySelector(sel);
