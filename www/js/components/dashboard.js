@@ -143,7 +143,7 @@ window.LexiApp.views = window.LexiApp.views || {};
       const days = chartRange === '30' ? studyStats.days30 : studyStats.days7;
 
       const trackBadge = (t) => {
-        if (t === 'english') return '<span class="badge badge-blue">🇬🇧 IELTS 8.0</span>';
+        if (t === 'english') return '<span class="badge badge-blue">🇬🇧 A0 → 8.0+</span>';
         if (t === 'pcb') return '<span class="badge" style="background:rgba(99,102,241,0.12);color:#6366f1;border:1px solid rgba(99,102,241,0.3);">🔌 PCB</span>';
         return '<span class="badge badge-cyan">⚡ Nhúng</span>';
       };
@@ -152,13 +152,13 @@ window.LexiApp.views = window.LexiApp.views || {};
         <div class="flex-col gap-5">
           <!-- TẦNG 1: 3 KHÔNG GIAN ĐỘC LẬP & GỌN GÀNG -->
           <section class="ws-portal-grid-3" aria-label="3 Không gian học tập độc lập">
-            <!-- KHÔNG GIAN 1: TIẾNG ANH IELTS 8.0+ -->
+            <!-- KHÔNG GIAN 1: TIẾNG ANH A0 → 8.0+ -->
             <div class="ws-portal-card en-portal">
               <div class="flex-col gap-3">
                 <div>
-                  <span class="badge badge-blue">🇬🇧 KHÔNG GIAN 1 · IELTS 8.0+</span>
-                  <h3 class="ws-portal-title">Mất gốc → Giao tiếp → IELTS 8.0+</h3>
-                  <p class="text-xs text-muted" style="margin:0;">Nối âm, 120 Chunks C1/C2, Rubric 8.0+, 10 Shadowing &amp; 8 Datasheet Labs.</p>
+                  <span class="badge badge-blue">🇬🇧 KHÔNG GIAN 1 · TIẾNG ANH A0 → 8.0+</span>
+                  <h3 class="ws-portal-title">Mất gốc (0.0) → Giao tiếp → IELTS 8.0+</h3>
+                  <p class="text-xs text-muted" style="margin:0;">6 Phase (${allChapters.length} chương từ số 0), 44 âm IPA, Thang nâng Band 5 nấc &amp; 8 Datasheet Labs.</p>
                 </div>
                 <div class="ws-portal-metrics">
                   <div class="ws-portal-metric">
@@ -172,8 +172,8 @@ window.LexiApp.views = window.LexiApp.views || {};
                 </div>
               </div>
               <div class="ws-portal-actions">
-                <button type="button" class="btn btn-sm btn-primary" data-goto="roadmap">📘 Vào Tiếng Anh →</button>
-                <button type="button" class="btn btn-sm" data-open-skill="ielts8">🏆 IELTS 8.0 Lab</button>
+                <button type="button" class="btn btn-sm btn-primary" data-goto="roadmap">📘 Lộ trình A0→8.0 →</button>
+                <button type="button" class="btn btn-sm" data-open-skill="ielts8">🪜 Thang 5 Nấc</button>
                 <button type="button" class="btn btn-sm btn-ghost" data-goto="grammar">✍ Ngữ pháp</button>
               </div>
             </div>

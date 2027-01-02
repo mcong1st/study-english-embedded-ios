@@ -1,8 +1,8 @@
-const CACHE_NAME = 'study-english-offline-v31';
+const CACHE_NAME = 'study-english-offline-v32';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=31',
+  './manifest.json?v=32',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   './js/data/curriculum-stages-1-3.js',
   './js/data/curriculum-stages-4-5.js',
   './js/data/phase-0-foundation.js',
+  './js/data/english-foundation-v32.js?v=32',
   './js/data/curriculum-grammar-expansion.js',
   './js/data/curriculum-grammar-deep.js',
   './js/data/grammar-library.js',
@@ -73,10 +74,10 @@ const CORE_ASSETS = [
   './js/store.js?v=31',
   './js/practice-feedback.js',
   './js/components/quiz-engine.js',
-  './js/components/dashboard.js?v=31',
+  './js/components/dashboard.js?v=32',
   './js/components/roadmap.js?v=29',
   './js/components/grammar-view.js?v=31',
-  './js/components/skills-studio.js?v=31',
+  './js/components/skills-studio.js?v=32',
   './js/components/media-studio.js?v=29',
   './js/components/daily-vocab.js',
   './js/components/ielts-sim.js',

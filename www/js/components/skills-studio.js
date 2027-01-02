@@ -178,8 +178,10 @@ window.LexiApp.views = window.LexiApp.views || {};
     const rawTab = (params && params.tab) || 'listening';
     let activeTab = rawTab === 'engtech' ? 'engineering' : rawTab;
 
-    // v31 IELTS 8.0+ Lab & Engineering English state
+    // v31/v32 Thang Band A0->8.0+ Lab & Engineering English state
     let ielts8Sub = 'rubric'; // 'rubric' | 'rewrites' | 'shadowing'
+    let rewriteMode = 'ladder'; // 'ladder' (3.5->8.0+ 5 bậc) | '6to8' (6.0->8.0+ 12 cặp)
+    let evIdx = 0;
     let rewriteFilter = 'ALL'; // 'ALL' | 'Writing' | 'Speaking'
     let shadowIdx = 0;
     let shadowHideB = false;
@@ -1370,7 +1372,11 @@ window.LexiApp.views = window.LexiApp.views || {};
       const pack = window.LexiApp.ENGLISH_MASTERY_PACK || {};
       const guide = pack.ieltsRubricGuide || { source: '', criteria: [], rewrites: [] };
       const dialogues = pack.shadowingDialogues || [];
+      const ladder = window.LexiApp.ENGLISH_BAND_LADDER || { steps: [], evolutions: [] };
+      const steps = ladder.steps || [];
+      const evolutions = ladder.evolutions || [];
       if (shadowIdx >= dialogues.length) shadowIdx = 0;
+      if (evIdx >= evolutions.length) evIdx = 0;
 
       const filteredRewrites = (guide.rewrites || []).filter((rw) => {
         if (rewriteFilter === 'Writing') return rw.task.toLowerCase().includes('writing');
@@ -1378,69 +1384,151 @@ window.LexiApp.views = window.LexiApp.views || {};
         return true;
       });
       const curDialogue = dialogues[shadowIdx] || null;
+      const curEv = evolutions[evIdx] || null;
+
+      const rungColors = ['#64748b', '#0891b2', '#2563eb', '#7c3aed', '#059669'];
 
       let subHtml = '';
       if (ielts8Sub === 'rubric') {
         subHtml = `
-          <section class="card flex-col gap-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <h3 class="card-title">📊 4 Tiêu chí Chấm điểm Chính thức IELTS (Band 6.0 → 7.0 → 8.0+)</h3>
-              <span class="badge badge-blue">${esc(guide.source)}</span>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width:18%;">Tiêu chí</th>
-                    <th style="width:26%;">Band 6.0 (Mức đạt cơ bản)</th>
-                    <th style="width:26%;">Band 7.0 (Tốt)</th>
-                    <th style="width:30%;">Band 8.0+ (Mục tiêu xuất sắc)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${(guide.criteria || []).map((c) => `
+          <div class="flex-col gap-4">
+            <section class="card flex-col gap-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 class="card-title">🪜 Thang Nâng Band 5 Nấc: Từ Mất gốc (0.0) → IELTS 8.0+</h3>
+                  <p class="text-xs text-muted mt-1">Đi từng nấc có Cổng kiểm tra (Exit Gate) rõ ràng — không nhảy cóc, không bỏ qua gốc rễ.</p>
+                </div>
+                <span class="badge badge-blue">6 Phase · 24 Chương</span>
+              </div>
+
+              <div class="flex-col gap-3">
+                ${steps.map((st, idx) => {
+                  const col = rungColors[idx % rungColors.length];
+                  const targetStage = Array.isArray(st.phaseIds) && st.phaseIds.length ? st.phaseIds[0] : 0;
+                  return `
+                    <article class="card card-muted flex-col gap-2" style="border-left:4px solid ${col};">
+                      <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="badge" style="background:${col};color:#fff;font-weight:700;">Nấc ${idx + 1} · ${esc(st.band)}</span>
+                          <span class="badge badge-blue">${esc(st.cefr)}</span>
+                          <span class="badge">${esc(st.phaseLabel)}</span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" data-ladder-stage="${targetStage}">📘 Học Phase này →</button>
+                      </div>
+                      <h4 class="font-bold text-sm" style="margin:2px 0 0;">${esc(st.title)}</h4>
+                      <p class="text-xs" style="line-height:1.65;"><strong>Trọng tâm:</strong> ${esc(st.focus)}</p>
+                      <p class="text-xs text-muted" style="line-height:1.6;"><strong>4 Kỹ năng:</strong> ${esc(st.skills)}</p>
+                      <div class="pcb-why-box text-xs"><strong>✅ ${esc(st.exitGate)}</strong></div>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+
+            <details class="reader-accordion card">
+              <summary class="font-semibold text-sm" style="cursor:pointer;">📊 Bảng Rubric 4 Tiêu chí Chính thức IELTS (Band 6.0 → 7.0 → 8.0+) — ${esc(guide.source)}</summary>
+              <div class="table-wrap mt-3">
+                <table>
+                  <thead>
                     <tr>
-                      <td><strong>${esc(c.code)}</strong><div class="text-xs text-muted">${esc(c.name)}</div></td>
-                      <td class="text-xs">${fmtRich(c.b6)}</td>
-                      <td class="text-xs">${fmtRich(c.b7)}</td>
-                      <td class="text-xs" style="background:rgba(16,185,129,0.06);">${fmtRich(c.b8)}</td>
+                      <th style="width:18%;">Tiêu chí</th>
+                      <th style="width:26%;">Band 6.0 (Mức đạt cơ bản)</th>
+                      <th style="width:26%;">Band 7.0 (Tốt)</th>
+                      <th style="width:30%;">Band 8.0+ (Mục tiêu xuất sắc)</th>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody>
+                    ${(guide.criteria || []).map((c) => `
+                      <tr>
+                        <td><strong>${esc(c.code)}</strong><div class="text-xs text-muted">${esc(c.name)}</div></td>
+                        <td class="text-xs">${fmtRich(c.b6)}</td>
+                        <td class="text-xs">${fmtRich(c.b7)}</td>
+                        <td class="text-xs" style="background:rgba(16,185,129,0.06);">${fmtRich(c.b8)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
         `;
       } else if (ielts8Sub === 'rewrites') {
-        subHtml = `
-          <div class="flex-col gap-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
+        const modeBar = `
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex gap-1 flex-wrap">
+              <button type="button" class="reader-tab-btn ${rewriteMode === 'ladder' ? 'active' : ''}" data-rw-mode="ladder">🪜 12 Chuỗi 5 Bậc (3.5 → 8.0+)</button>
+              <button type="button" class="reader-tab-btn ${rewriteMode === '6to8' ? 'active' : ''}" data-rw-mode="6to8">🚀 12 Cặp nước rút (6.0 → 8.0+)</button>
+            </div>
+            <span class="text-xs text-muted">${rewriteMode === 'ladder' ? 'Cùng 1 ý Việt tiến hóa trực tiếp qua 5 mốc Band' : 'So sánh trực tiếp cách diễn đạt Band 6.0 và Band 8.0+'}</span>
+          </div>
+        `;
+
+        if (rewriteMode === 'ladder' && curEv) {
+          subHtml = `
+            <div class="flex-col gap-3">
+              ${modeBar}
+              <div class="flex gap-1 flex-wrap">
+                ${evolutions.map((ev, i) => `<button type="button" class="reader-tab-btn ${i === evIdx ? 'active' : ''}" data-ev-idx="${i}">#${i + 1}</button>`).join('')}
+              </div>
+              <section class="card flex-col gap-3">
+                <div>
+                  <span class="badge badge-blue">Chuỗi ${evIdx + 1} / ${evolutions.length}</span>
+                  <h3 class="card-title mt-1">${esc(curEv.topic)}</h3>
+                  <p class="text-xs text-muted mt-1"><strong>Ý tiếng Việt gốc:</strong> “${esc(curEv.viIdea)}”</p>
+                </div>
+                <div class="flex-col gap-2">
+                  ${(curEv.rungs || []).map((r, rIdx) => {
+                    const col = rungColors[rIdx % rungColors.length];
+                    return `
+                      <div class="example-row flex items-start justify-between gap-2" style="border-left:4px solid ${col};">
+                        <div style="flex:1; min-width:0;">
+                          <div class="flex items-center gap-2 flex-wrap mb-1">
+                            <span class="badge" style="background:${col};color:#fff;font-weight:700;">Band ${esc(r.band)}</span>
+                          </div>
+                          <div class="text-sm font-semibold" lang="en" style="line-height:1.55;">${esc(r.text)}</div>
+                          <div class="text-xs text-muted mt-1">↳ ${esc(r.note)}</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-i8-speak="${esc(r.text)}" title="Nghe câu Band ${esc(r.band)}">🔊</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm" data-ev-idx="${(evIdx - 1 + evolutions.length) % evolutions.length}">← Chuỗi trước</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-ev-idx="${(evIdx + 1) % evolutions.length}">Chuỗi tiếp theo →</button>
+                </div>
+              </section>
+            </div>
+          `;
+        } else {
+          subHtml = `
+            <div class="flex-col gap-3">
+              ${modeBar}
               <div class="flex gap-1 flex-wrap">
                 ${['ALL', 'Writing', 'Speaking'].map((f) => `<button type="button" class="reader-tab-btn ${rewriteFilter === f ? 'active' : ''}" data-rw-filter="${f}">${f === 'ALL' ? `Tất cả (${(guide.rewrites || []).length})` : f}</button>`).join('')}
               </div>
-              <span class="text-xs text-muted">So sánh trực tiếp cách diễn đạt Band 6.0 và Band 8.0+</span>
+              ${filteredRewrites.map((rw) => `
+                <article class="card flex-col gap-3">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <span class="badge badge-blue">${esc(rw.task)}</span>
+                    <button type="button" class="btn btn-sm btn-ghost" data-i8-speak="${esc(rw.band8)}">🔊 Nghe mẫu Band 8.0+</button>
+                  </div>
+                  <div class="ielts-compare-grid">
+                    <div class="feedback-block wrong-box text-sm">
+                      <div class="text-xs font-bold text-error mb-1">✕ MỨC BAND 6.0</div>
+                      <div>${esc(rw.band6)}</div>
+                    </div>
+                    <div class="feedback-block right-box text-sm" style="background:var(--status-success-bg);border:1px solid var(--status-success-border);border-radius:var(--radius-sm);padding:0.75rem;">
+                      <div class="text-xs font-bold text-success mb-1">✓ NÂNG CẤP BAND 8.0+</div>
+                      <div>${esc(rw.band8)}</div>
+                    </div>
+                  </div>
+                  <div class="pcb-why-box text-xs"><strong>Tại sao đạt Band 8.0+:</strong> ${fmtRich(rw.why)}</div>
+                </article>
+              `).join('')}
             </div>
-            ${filteredRewrites.map((rw) => `
-              <article class="card flex-col gap-3">
-                <div class="flex items-center justify-between flex-wrap gap-2">
-                  <span class="badge badge-blue">${esc(rw.task)}</span>
-                  <button type="button" class="btn btn-sm btn-ghost" data-i8-speak="${esc(rw.band8)}">🔊 Nghe mẫu Band 8.0+</button>
-                </div>
-                <div class="ielts-compare-grid">
-                  <div class="feedback-block wrong-box text-sm">
-                    <div class="text-xs font-bold text-error mb-1">✕ MỨC BAND 6.0</div>
-                    <div>${esc(rw.band6)}</div>
-                  </div>
-                  <div class="feedback-block right-box text-sm" style="background:var(--status-success-bg);border:1px solid var(--status-success-border);border-radius:var(--radius-sm);padding:0.75rem;">
-                    <div class="text-xs font-bold text-success mb-1">✓ NÂNG CẤP BAND 8.0+</div>
-                    <div>${esc(rw.band8)}</div>
-                  </div>
-                </div>
-                <div class="pcb-why-box text-xs"><strong>Tại sao đạt Band 8.0+:</strong> ${fmtRich(rw.why)}</div>
-              </article>
-            `).join('')}
-          </div>
-        `;
+          `;
+        }
       } else if (curDialogue) {
         subHtml = `
           <div class="flex-col gap-4">
@@ -1483,8 +1571,8 @@ window.LexiApp.views = window.LexiApp.views || {};
         <div class="flex-col gap-4">
           <div class="reader-stepper-bar">
             <div class="reader-chapter-tabs" role="tablist">
-              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rubric' ? 'active' : ''}" data-i8-sub="rubric">📊 Rubric 4 Tiêu chí Band 6→8</button>
-              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rewrites' ? 'active' : ''}" data-i8-sub="rewrites">✨ 12 Bài nâng Band 6 → 8+</button>
+              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rubric' ? 'active' : ''}" data-i8-sub="rubric">🪜 Thang 5 Nấc (0.0→8.0+)</button>
+              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rewrites' ? 'active' : ''}" data-i8-sub="rewrites">✨ Tiến hóa câu 5 Bậc (3.5→8.0+)</button>
               <button type="button" class="reader-tab-btn ${ielts8Sub === 'shadowing' ? 'active' : ''}" data-i8-sub="shadowing">🗣 10 Hội thoại Shadowing</button>
             </div>
             <button type="button" class="btn btn-sm btn-ghost" id="i8-goto-speech">🔊 Sang Nối âm &amp; 120 Chunks →</button>
@@ -1494,8 +1582,13 @@ window.LexiApp.views = window.LexiApp.views || {};
       `;
 
       panel.querySelectorAll('[data-i8-sub]').forEach((b) => b.addEventListener('click', () => { ielts8Sub = b.getAttribute('data-i8-sub'); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-rw-mode]').forEach((b) => b.addEventListener('click', () => { rewriteMode = b.getAttribute('data-rw-mode'); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-ev-idx]').forEach((b) => b.addEventListener('click', () => { evIdx = Number(b.getAttribute('data-ev-idx')); paintIelts8Lab(panel); }));
       panel.querySelectorAll('[data-rw-filter]').forEach((b) => b.addEventListener('click', () => { rewriteFilter = b.getAttribute('data-rw-filter'); paintIelts8Lab(panel); }));
       panel.querySelectorAll('[data-sh-idx]').forEach((b) => b.addEventListener('click', () => { shadowIdx = Number(b.getAttribute('data-sh-idx')); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-ladder-stage]').forEach((b) => b.addEventListener('click', () => {
+        window.LexiApp.navigate('roadmap', { stageId: Number(b.getAttribute('data-ladder-stage')) });
+      }));
       panel.querySelectorAll('[data-i8-speak]').forEach((b) => b.addEventListener('click', () => {
         if (window.LexiApp.speech) window.LexiApp.speech.speak(b.getAttribute('data-i8-speak'));
       }));
@@ -1667,8 +1760,8 @@ window.LexiApp.views = window.LexiApp.views || {};
         <div class="flex-col gap-5">
           <div class="flex items-start justify-between flex-wrap gap-3">
             <div>
-              <h2 class="section-heading">Luyện 4 Kỹ năng · IELTS 8.0+ Lab · Engineering English</h2>
-              <p class="section-subtitle">Luyện từng kỹ năng, nâng cấp câu Band 6 → 8.0+ và đọc hiểu trực tiếp Datasheet/App Note thật.</p>
+              <h2 class="section-heading">Luyện 4 Kỹ năng · Thang Band A0 → 8.0+ · Engineering English</h2>
+              <p class="section-subtitle">Đi từng nấc từ Mất gốc (0.0) → 8.0+, xem câu tiến hóa 5 bậc và đọc hiểu Datasheet/App Note thật.</p>
               <button type="button" class="btn btn-primary mt-2" id="fp-open">Chọn band và đề thi IELTS · TOEIC</button>
             </div>
             <div class="flex gap-2 flex-wrap">
@@ -1679,12 +1772,12 @@ window.LexiApp.views = window.LexiApp.views || {};
             </div>
           </div>
 
-          <div class="tabs" role="tablist" aria-label="Kỹ năng Tiếng Anh & IELTS 8.0">
+          <div class="tabs" role="tablist" aria-label="Kỹ năng Tiếng Anh A0 đến 8.0+">
             <button type="button" role="tab" class="tab-btn ${activeTab === 'listening' ? 'active' : ''}" data-sk-tab="listening">🎧 Nghe (3 cấp)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'speaking' ? 'active' : ''}" data-sk-tab="speaking">🎙 Nói (3 cấp)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'reading' ? 'active' : ''}" data-sk-tab="reading">📖 Đọc (${data.reading.length} bài)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'writing' ? 'active' : ''}" data-sk-tab="writing">✍ Viết (${data.writing.length} đề)</button>
-            <button type="button" role="tab" class="tab-btn ${activeTab === 'ielts8' ? 'active' : ''}" data-sk-tab="ielts8">🏆 IELTS 8.0+ Lab</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'ielts8' ? 'active' : ''}" data-sk-tab="ielts8">🪜 Thang Band A0→8.0+</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'engineering' ? 'active' : ''}" data-sk-tab="engineering">⚙ Engineering English</button>
           </div>
 
