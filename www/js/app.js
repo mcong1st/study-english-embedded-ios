@@ -18,10 +18,24 @@ window.LexiApp = window.LexiApp || {};
   let currentRoute = 'dashboard';
   let currentWorkspace = 'english';
   let currentEmbeddedTab = 'roadmap';
+  let currentPcbSub = 'levels';
+  let currentRmSub = 'lessons';
   const ENGLISH_ROUTES = new Set(['roadmap', 'grammar', 'daily-vocab', 'skills', 'tests', 'club', 'media', 'mistakes']);
 
+  function setFocusMode(enabled) {
+    const on = Boolean(enabled);
+    document.documentElement.classList.toggle('focus-reading-mode', on);
+    try { localStorage.setItem('lexipath_focus_mode_v1', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    const btn = document.getElementById('focus-mode-btn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const lbl = btn.querySelector('.focus-btn-label');
+      if (lbl) lbl.textContent = on ? 'Thoát tập trung' : 'Tập trung';
+    }
+  }
+
   function setWorkspace(ws, opts) {
-    const mode = ws === 'embedded' ? 'embedded' : 'english';
+    const mode = ws === 'pcb' ? 'pcb' : (ws === 'embedded' ? 'embedded' : 'english');
     currentWorkspace = mode;
     document.documentElement.setAttribute('data-ws-mode', mode);
     try { localStorage.setItem('lexipath_workspace_v1', mode); } catch (e) { /* ignore */ }
@@ -31,21 +45,45 @@ window.LexiApp = window.LexiApp || {};
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
     if (opts && opts.navigateIfNeeded) {
-      if (mode === 'embedded' && currentRoute !== 'embedded') {
-        navigate('embedded', { tab: currentEmbeddedTab || 'roadmap' });
+      if (mode === 'pcb') {
+        navigate('embedded', { tab: 'pcb', sub: currentPcbSub || 'levels' });
+      } else if (mode === 'embedded') {
+        const nextTab = currentEmbeddedTab === 'pcb' ? 'roadmap' : (currentEmbeddedTab || 'roadmap');
+        navigate('embedded', { tab: nextTab });
       } else if (mode === 'english' && currentRoute === 'embedded') {
         navigate('roadmap');
       }
     }
   }
 
-  function setEmbeddedActiveTab(tab) {
+  function setEmbeddedActiveTab(tab, sub) {
     currentEmbeddedTab = tab || 'roadmap';
+    if (currentEmbeddedTab === 'pcb' && sub) currentPcbSub = sub;
+    if (currentEmbeddedTab === 'roadmap' && sub) currentRmSub = sub;
     if (currentRoute !== 'embedded') return;
+    if (currentEmbeddedTab === 'pcb' && currentWorkspace !== 'pcb') {
+      setWorkspace('pcb', { navigateIfNeeded: false });
+    } else if (currentEmbeddedTab !== 'pcb' && currentWorkspace === 'pcb' && ['roadmap', 'labs', 'software', 'projects', 'schedule', 'english'].includes(currentEmbeddedTab)) {
+      setWorkspace('embedded', { navigateIfNeeded: false });
+    }
+    const titleEl = document.getElementById('topbar-title');
+    if (titleEl) {
+      titleEl.textContent = currentEmbeddedTab === 'pcb'
+        ? 'Học viện Thiết kế Mạch PCB (2 · 4 · 6 · 8 Lớp)'
+        : ROUTE_TITLES.embedded;
+    }
     document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mbn-item').forEach((btn) => {
       const r = btn.getAttribute('data-route');
-      const sub = btn.getAttribute('data-emb-sub');
-      btn.classList.toggle('active', r === 'embedded' && sub === currentEmbeddedTab);
+      const embSub = btn.getAttribute('data-emb-sub');
+      const pcbSub = btn.getAttribute('data-pcb-sub');
+      const rmSub = btn.getAttribute('data-rm-sub');
+      if (pcbSub) {
+        btn.classList.toggle('active', r === 'embedded' && currentEmbeddedTab === 'pcb' && pcbSub === currentPcbSub);
+      } else if (rmSub) {
+        btn.classList.toggle('active', r === 'embedded' && currentEmbeddedTab === 'roadmap' && rmSub === currentRmSub);
+      } else {
+        btn.classList.toggle('active', r === 'embedded' && embSub === currentEmbeddedTab && !(currentEmbeddedTab === 'roadmap' && currentRmSub === 'resources'));
+      }
     });
   }
 
@@ -142,6 +180,16 @@ window.LexiApp = window.LexiApp || {};
       if (embSub) embSub.textContent = `${es.labsDone}/${es.labsTotal} Code · ${es.quizSolved}/${es.quizTotal} Quiz`;
       if (embBar) embBar.style.width = `${es.lessonsPct}%`;
       if (embWrap) embWrap.setAttribute('aria-valuenow', String(es.lessonsPct));
+
+      const pcbPct = Math.round(((es.pcbChecksDone || 0) / Math.max(1, es.pcbChecksTotal || 26)) * 100);
+      const pcbVal = document.getElementById('sidebar-pcb-value');
+      const pcbPill = document.getElementById('sidebar-pcb-pill');
+      const pcbBar = document.getElementById('sidebar-pcb-bar');
+      const pcbWrap = document.getElementById('sidebar-pcb-bar-wrap');
+      if (pcbVal) pcbVal.textContent = `${pcbPct}%`;
+      if (pcbPill) pcbPill.textContent = `${es.pcbChecksDone || 0}/${es.pcbChecksTotal || 26} Checklist`;
+      if (pcbBar) pcbBar.style.width = `${pcbPct}%`;
+      if (pcbWrap) pcbWrap.setAttribute('aria-valuenow', String(pcbPct));
     }
     if (notifBadge) {
       const hasAlerts = unresolved > 0 || dueCount > 0 || draftsCount > 0;
@@ -187,6 +235,11 @@ window.LexiApp = window.LexiApp || {};
         results.push({ type: `Lab ${lb.stage}`, title: lb.title, route: 'embedded', params: { tab: 'labs', labId: lb.id } });
       }
     });
+    (window.LexiApp.EMBEDDED_OFFICIAL_DOCS || []).forEach((doc) => {
+      if (`${doc.code} ${doc.title} ${doc.vendor} ${doc.mapTo || ''} ${doc.focus || ''}`.toLowerCase().includes(q)) {
+        results.push({ type: `Tài liệu ${doc.vendor}`, title: `${doc.code}: ${doc.title}`, route: 'embedded', params: { tab: 'roadmap', sub: 'resources' } });
+      }
+    });
     const ivKit = window.LexiApp.EMBEDDED_INTERVIEW_KIT;
     if (ivKit) {
       (ivKit.handbooks || []).forEach((hb) => {
@@ -205,12 +258,28 @@ window.LexiApp = window.LexiApp || {};
       if ('stackup 2 layer 4 layer 6 layer 8 layer 2 lớp 4 lớp 6 lớp 8 lớp stripline return via rick hartley'.includes(q)) {
         results.push({ type: 'PCB Stackup', title: 'Toàn tập PCB 2 · 4 · 6 · 8 Lớp & Phân bố Liên tầng', route: 'embedded', params: { tab: 'pcb', sub: 'stackup' } });
       }
+      if ('capstone đồ án gateway jlc04161h bom esp32 stm32 4 lớp'.includes(q)) {
+        results.push({ type: 'Đồ án PCB A→Z', title: 'Đồ án Mạch 4 Lớp STM32 + ESP32-C3 + Buck + RS-485', route: 'embedded', params: { tab: 'pcb', sub: 'capstone' } });
+      }
       pcbAcad.levels.forEach((lv) => {
         const hay = `${lv.title} ${lv.badge} ${lv.whyText} ${(lv.rules || []).join(' ')} ${(lv.edaNotes || []).join(' ')}`.toLowerCase();
         if (hay.includes(q) || 'pcb easyeda altium kicad cadence allegro orcad stackup gerber drc emi emc footprint kelvin rf antenna'.includes(q)) {
-          results.push({ type: 'Thiết kế PCB', title: `Cấp ${lv.num}: ${lv.title}`, route: 'embedded', params: { tab: 'pcb' } });
+          results.push({ type: 'Thiết kế PCB', title: `Cấp ${lv.num}: ${lv.title}`, route: 'embedded', params: { tab: 'pcb', sub: 'levels' } });
         }
       });
+    }
+
+    const dualBridge = window.LexiApp.DUAL_TRACK_BRIDGE;
+    if (dualBridge && Array.isArray(dualBridge.datasheetReadingLabs)) {
+      dualBridge.datasheetReadingLabs.forEach((ds) => {
+        if (`${ds.title} ${ds.source} ${ds.excerpt}`.toLowerCase().includes(q)) {
+          results.push({ type: 'Đọc Datasheet', title: ds.title, route: 'skills', params: { tab: 'engineering' } });
+        }
+      });
+    }
+
+    if ('ielts 8.0 rubric band descriptor shadowing connected speech nối âm chunks collocation'.includes(q)) {
+      results.push({ type: 'IELTS 8.0 Lab', title: 'Rubric Band 8.0+ · 12 Bài nâng Band · 10 Shadowing', route: 'skills', params: { tab: 'ielts8' } });
     }
 
     (window.LexiApp.GRAMMAR_LIBRARY || []).forEach((g) => {
@@ -307,7 +376,15 @@ window.LexiApp = window.LexiApp || {};
 
     if (safeRoute === 'embedded') {
       currentEmbeddedTab = navParams.tab || 'roadmap';
-      setWorkspace('embedded', { navigateIfNeeded: false });
+      if (currentEmbeddedTab === 'pcb') {
+        currentPcbSub = navParams.sub || 'levels';
+        setWorkspace('pcb', { navigateIfNeeded: false });
+      } else {
+        if (currentEmbeddedTab === 'roadmap') currentRmSub = navParams.sub || 'lessons';
+        if (!(currentWorkspace === 'pcb' && (currentEmbeddedTab === 'quiz' || currentEmbeddedTab === 'interview'))) {
+          setWorkspace('embedded', { navigateIfNeeded: false });
+        }
+      }
     } else if (ENGLISH_ROUTES.has(safeRoute)) {
       setWorkspace('english', { navigateIfNeeded: false });
     }
@@ -315,7 +392,7 @@ window.LexiApp = window.LexiApp || {};
     if (window.LexiApp.components && window.LexiApp.components.quizEngine) {
       window.LexiApp.components.quizEngine.cleanup();
     }
-    ['skills', 'media', 'club', 'daily-vocab','roadmap','tests','embedded'].forEach((v) => {
+    ['dashboard', 'skills', 'media', 'club', 'daily-vocab', 'roadmap', 'tests', 'embedded'].forEach((v) => {
       if (window.LexiApp.views && window.LexiApp.views[v] && window.LexiApp.views[v].cleanup) {
         window.LexiApp.views[v].cleanup();
       }
@@ -324,16 +401,28 @@ window.LexiApp = window.LexiApp || {};
 
     document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mbn-item').forEach((btn) => {
       const r = btn.getAttribute('data-route');
-      const sub = btn.getAttribute('data-emb-sub');
+      const embSub = btn.getAttribute('data-emb-sub');
+      const pcbSub = btn.getAttribute('data-pcb-sub');
+      const rmSub = btn.getAttribute('data-rm-sub');
       if (safeRoute === 'embedded') {
-        btn.classList.toggle('active', r === 'embedded' && sub === currentEmbeddedTab);
+        if (pcbSub) {
+          btn.classList.toggle('active', r === 'embedded' && currentEmbeddedTab === 'pcb' && pcbSub === currentPcbSub);
+        } else if (rmSub) {
+          btn.classList.toggle('active', r === 'embedded' && currentEmbeddedTab === 'roadmap' && rmSub === currentRmSub);
+        } else {
+          btn.classList.toggle('active', r === 'embedded' && embSub === currentEmbeddedTab && !(currentEmbeddedTab === 'roadmap' && currentRmSub === 'resources'));
+        }
       } else {
         btn.classList.toggle('active', r === safeRoute);
       }
     });
 
     const titleEl = document.getElementById('topbar-title');
-    if (titleEl) titleEl.textContent = ROUTE_TITLES[safeRoute];
+    if (titleEl) {
+      titleEl.textContent = (safeRoute === 'embedded' && currentEmbeddedTab === 'pcb')
+        ? 'Học viện Thiết kế Mạch PCB (2 · 4 · 6 · 8 Lớp)'
+        : ROUTE_TITLES[safeRoute];
+    }
 
     const mainEl = document.getElementById('main-content');
     const view = window.LexiApp.views && window.LexiApp.views[safeRoute];
@@ -349,7 +438,7 @@ window.LexiApp = window.LexiApp || {};
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  window.LexiApp.ui = { toast, openModal, closeModal, applyTheme, syncChrome, setWorkspace, setEmbeddedActiveTab };
+  window.LexiApp.ui = { toast, openModal, closeModal, applyTheme, syncChrome, setWorkspace, setEmbeddedActiveTab, setFocusMode };
   window.LexiApp.navigate = navigate;
 
   function init() {
@@ -357,7 +446,9 @@ window.LexiApp = window.LexiApp || {};
     applyTheme(store.getProfile().theme);
     try {
       const savedWs = localStorage.getItem('lexipath_workspace_v1');
-      setWorkspace(savedWs === 'embedded' ? 'embedded' : 'english', { navigateIfNeeded: false });
+      setWorkspace(savedWs === 'pcb' ? 'pcb' : (savedWs === 'embedded' ? 'embedded' : 'english'), { navigateIfNeeded: false });
+      const savedFocus = localStorage.getItem('lexipath_focus_mode_v1');
+      if (savedFocus === '1') setFocusMode(true);
     } catch (e) {
       setWorkspace('english', { navigateIfNeeded: false });
     }
@@ -370,11 +461,26 @@ window.LexiApp = window.LexiApp || {};
       });
     });
 
+    const focusBtn = document.getElementById('focus-mode-btn');
+    if (focusBtn) {
+      focusBtn.addEventListener('click', () => {
+        const next = !document.documentElement.classList.contains('focus-reading-mode');
+        setFocusMode(next);
+        toast(next ? 'Đã bật Chế độ Đọc tập trung (74ch)' : 'Đã tắt Chế độ Đọc tập trung');
+      });
+    }
+
     document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mbn-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const route = btn.getAttribute('data-route');
-        const sub = btn.getAttribute('data-emb-sub');
-        navigate(route, sub ? { tab: sub } : {});
+        const embSub = btn.getAttribute('data-emb-sub');
+        const pcbSub = btn.getAttribute('data-pcb-sub');
+        const rmSub = btn.getAttribute('data-rm-sub');
+        const params = {};
+        if (embSub) params.tab = embSub;
+        if (pcbSub) params.sub = pcbSub;
+        else if (rmSub) params.sub = rmSub;
+        navigate(route, params);
       });
     });
 

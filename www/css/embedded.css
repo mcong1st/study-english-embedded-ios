@@ -1072,13 +1072,13 @@
 }
 
 /* ========================================================================
- * v25 Dual-Workspace UX/UI (Tiếng Anh vs Lập trình Nhúng) & iPhone Polish
+ * v31 3-Workspace Anti-Clutter UX/UI (IELTS 8.0 · Nhúng · PCB) & Focus Mode
  * ======================================================================== */
 .ws-switcher {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.3rem;
-  padding: 0.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.22rem;
+  padding: 0.22rem;
   background: var(--bg-surface-muted);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -1088,14 +1088,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  padding: 0.48rem 0.45rem;
+  gap: 0.2rem;
+  padding: 0.44rem 0.25rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -1111,6 +1112,12 @@
 
 .ws-switch-btn.active[data-ws="embedded"] {
   background: linear-gradient(135deg, #0e7490, #0891b2);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.ws-switch-btn.active[data-ws="pcb"] {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
   color: #ffffff;
   box-shadow: var(--shadow-xs);
 }
@@ -1135,6 +1142,10 @@
   color: var(--accent-cyan);
 }
 
+.nav-section-label.pcb-label {
+  color: #6366f1;
+}
+
 .ws-nav-group {
   display: flex;
   flex-direction: column;
@@ -1142,12 +1153,23 @@
 }
 
 html[data-ws-mode="english"] .ws-nav-group[data-ws-group="embedded"],
-html[data-ws-mode="english"] #sidebar-ws-embedded-widget {
+html[data-ws-mode="english"] .ws-nav-group[data-ws-group="pcb"],
+html[data-ws-mode="english"] #sidebar-ws-embedded-widget,
+html[data-ws-mode="english"] #sidebar-ws-pcb-widget {
   display: none !important;
 }
 
 html[data-ws-mode="embedded"] .ws-nav-group[data-ws-group="english"],
-html[data-ws-mode="embedded"] #sidebar-ws-english-widget {
+html[data-ws-mode="embedded"] .ws-nav-group[data-ws-group="pcb"],
+html[data-ws-mode="embedded"] #sidebar-ws-english-widget,
+html[data-ws-mode="embedded"] #sidebar-ws-pcb-widget {
+  display: none !important;
+}
+
+html[data-ws-mode="pcb"] .ws-nav-group[data-ws-group="english"],
+html[data-ws-mode="pcb"] .ws-nav-group[data-ws-group="embedded"],
+html[data-ws-mode="pcb"] #sidebar-ws-english-widget,
+html[data-ws-mode="pcb"] #sidebar-ws-embedded-widget {
   display: none !important;
 }
 
@@ -1157,11 +1179,17 @@ html[data-ws-mode="embedded"] #sidebar-nav .nav-item.active {
   background: var(--accent-cyan-soft);
 }
 
+html[data-ws-mode="pcb"] #sidebar-nav .nav-item.active {
+  color: #6366f1;
+  border-color: rgba(99, 102, 241, 0.35);
+  background: rgba(99, 102, 241, 0.1);
+}
+
 /* Compact Topbar Workspace Switcher (Desktop + iPhone 1-tap switch) */
 .topbar-ws-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.16rem;
   padding: 0.18rem;
   border-radius: var(--radius-full);
   background: var(--bg-surface-muted);
@@ -1170,12 +1198,12 @@ html[data-ws-mode="embedded"] #sidebar-nav .nav-item.active {
 }
 
 .topbar-ws-btn {
-  padding: 0.28rem 0.62rem;
+  padding: 0.28rem 0.56rem;
   border-radius: var(--radius-full);
   border: 0;
   background: transparent;
   color: var(--ink-secondary);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
@@ -1191,14 +1219,52 @@ html[data-ws-mode="embedded"] #sidebar-nav .nav-item.active {
   color: #ffffff;
 }
 
-@media (max-width: 720px) {
-  .topbar-ws-btn .ws-long {
+.topbar-ws-btn.active[data-ws="pcb"] {
+  background: #6366f1;
+  color: #ffffff;
+}
+
+@media (max-width: 780px) {
+  .topbar-ws-btn .ws-long,
+  #focus-mode-btn .focus-btn-label {
     display: none;
   }
   .topbar-ws-btn {
-    padding: 0.28rem 0.5rem;
+    padding: 0.28rem 0.44rem;
     font-size: 0.74rem;
   }
+}
+
+/* Focus Reading Mode (Zen / Anti-Clutter Reader) */
+html.focus-reading-mode #sidebar,
+html.focus-reading-mode .sidebar-backdrop {
+  display: none !important;
+}
+
+html.focus-reading-mode .main-area {
+  margin-left: 0 !important;
+  width: 100% !important;
+}
+
+html.focus-reading-mode .main-content {
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(1rem, 3vw, 2.25rem);
+  padding-right: clamp(1rem, 3vw, 2.25rem);
+}
+
+html.focus-reading-mode .emb-tb-prose,
+html.focus-reading-mode .focus-prose {
+  font-size: 0.98rem;
+  line-height: 1.82;
+  max-width: 74ch;
+}
+
+html.focus-reading-mode #focus-mode-btn {
+  background: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
 }
 
 /* Dynamic Mobile Bottom Nav Groups (iPhone) */
@@ -1216,11 +1282,18 @@ html[data-ws-mode="embedded"] #sidebar-nav .nav-item.active {
   align-items: center;
 }
 
-html[data-ws-mode="english"] .mbn-group[data-mbn-ws="embedded"] {
+html[data-ws-mode="english"] .mbn-group[data-mbn-ws="embedded"],
+html[data-ws-mode="english"] .mbn-group[data-mbn-ws="pcb"] {
   display: none !important;
 }
 
-html[data-ws-mode="embedded"] .mbn-group[data-mbn-ws="english"] {
+html[data-ws-mode="embedded"] .mbn-group[data-mbn-ws="english"],
+html[data-ws-mode="embedded"] .mbn-group[data-mbn-ws="pcb"] {
+  display: none !important;
+}
+
+html[data-ws-mode="pcb"] .mbn-group[data-mbn-ws="english"],
+html[data-ws-mode="pcb"] .mbn-group[data-mbn-ws="embedded"] {
   display: none !important;
 }
 
@@ -1228,22 +1301,28 @@ html[data-ws-mode="embedded"] .mobile-bottom-nav .mbn-item.active {
   color: var(--accent-cyan);
 }
 
-/* Dual-Workspace Split Portal on Dashboard */
-.ws-portal-grid {
+html[data-ws-mode="pcb"] .mobile-bottom-nav .mbn-item.active {
+  color: #6366f1;
+}
+
+/* 3-Pillar Clean Portal Grid on Dashboard */
+.ws-portal-grid,
+.ws-portal-grid-3 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
-@media (max-width: 960px) {
-  .ws-portal-grid {
+@media (max-width: 1120px) {
+  .ws-portal-grid,
+  .ws-portal-grid-3 {
     grid-template-columns: 1fr;
   }
 }
 
 .ws-portal-card {
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   box-shadow: var(--shadow-xs);
@@ -1257,12 +1336,17 @@ html[data-ws-mode="embedded"] .mobile-bottom-nav .mbn-item.active {
 
 .ws-portal-card.en-portal {
   border-top: 4px solid var(--accent-primary);
-  background: linear-gradient(180deg, rgba(29, 78, 216, 0.05) 0%, var(--bg-surface) 42%);
+  background: linear-gradient(180deg, rgba(29, 78, 216, 0.05) 0%, var(--bg-surface) 38%);
 }
 
 .ws-portal-card.emb-portal {
   border-top: 4px solid var(--accent-cyan);
-  background: linear-gradient(180deg, rgba(8, 145, 178, 0.06) 0%, var(--bg-surface) 42%);
+  background: linear-gradient(180deg, rgba(8, 145, 178, 0.06) 0%, var(--bg-surface) 38%);
+}
+
+.ws-portal-card.pcb-portal {
+  border-top: 4px solid #6366f1;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.06) 0%, var(--bg-surface) 38%);
 }
 
 .ws-portal-head {
@@ -1275,7 +1359,7 @@ html[data-ws-mode="embedded"] .mobile-bottom-nav .mbn-item.active {
 
 .ws-portal-title {
   font-family: var(--font-serif);
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: var(--ink-primary);
   margin: 0.25rem 0 0.2rem;
@@ -1283,33 +1367,172 @@ html[data-ws-mode="embedded"] .mobile-bottom-nav .mbn-item.active {
 
 .ws-portal-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
 }
 
 .ws-portal-metric {
   background: var(--bg-surface-muted);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 0.5rem 0.6rem;
+  padding: 0.45rem 0.55rem;
 }
 
 .ws-portal-metric strong {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   color: var(--ink-primary);
 }
 
 .ws-portal-metric span {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   color: var(--ink-tertiary);
 }
 
 .ws-portal-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
+}
+
+/* Anti-Clutter Chapter Stepper Tabs & Progressive Disclosure */
+.reader-stepper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.reader-chapter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.reader-tab-btn {
+  padding: 0.36rem 0.72rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.reader-tab-btn:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.reader-tab-btn.active {
+  background: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.reader-tab-btn.pcb-active.active {
+  background: #6366f1;
+  border-color: #6366f1;
+}
+
+.reader-tab-btn.emb-active.active {
+  background: #0891b2;
+  border-color: #0891b2;
+}
+
+.reader-accordion {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.reader-accordion summary {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  list-style: none;
+  background: var(--bg-surface-muted);
+}
+
+.reader-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.reader-accordion-body {
+  padding: 0.9rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pomodoro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.pomodoro-clock {
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  min-width: 68px;
+}
+
+.ielts-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .ielts-compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .reader-chapter-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+    padding-bottom: 0.15rem;
+  }
+  .reader-chapter-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .card,
+  .reader-stepper-bar {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .badge {
+    max-width: 100%;
+    white-space: normal !important;
+    word-break: break-word;
+    line-height: 1.3;
+  }
 }
 
 /* PCB Design Academy (SVG Diagrams + Interactive IPC-2221 Calculator) */

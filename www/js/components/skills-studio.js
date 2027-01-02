@@ -175,7 +175,18 @@ window.LexiApp.views = window.LexiApp.views || {};
     const store = window.LexiApp.store;
     const data = window.LexiApp.SKILLS_DATA;
 
-    let activeTab = (params && params.tab) || 'listening';
+    const rawTab = (params && params.tab) || 'listening';
+    let activeTab = rawTab === 'engtech' ? 'engineering' : rawTab;
+
+    // v31 IELTS 8.0+ Lab & Engineering English state
+    let ielts8Sub = 'rubric'; // 'rubric' | 'rewrites' | 'shadowing'
+    let rewriteFilter = 'ALL'; // 'ALL' | 'Writing' | 'Speaking'
+    let shadowIdx = 0;
+    let shadowHideB = false;
+    let engSub = 'datasheet'; // 'datasheet' | 'comm'
+    let dsIdx = 0;
+    let dsAnswers = {};
+    let commCat = 'ALL';
 
     // Listening 3 tiers: 'word' | 'sentence' | 'passage'
     let listenTier = 'word';
@@ -220,6 +231,13 @@ window.LexiApp.views = window.LexiApp.views || {};
     let writingTheoryOpen = false;
     let writeDraftMap = {};
     let writeAnalysis = null;
+
+    function fmtRich(str) {
+      return esc(str)
+        .replace(/`([^`]+)`/g, '<code style="font-family:var(--font-mono);font-size:0.86em;background:var(--bg-surface-muted);padding:0.08rem 0.32rem;border-radius:4px;">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    }
 
     function formatTimer(s) {
       const m = Math.floor(Math.max(0, s) / 60);
@@ -1348,6 +1366,299 @@ window.LexiApp.views = window.LexiApp.views || {};
       }));
     }
 
+    function paintIelts8Lab(panel) {
+      const pack = window.LexiApp.ENGLISH_MASTERY_PACK || {};
+      const guide = pack.ieltsRubricGuide || { source: '', criteria: [], rewrites: [] };
+      const dialogues = pack.shadowingDialogues || [];
+      if (shadowIdx >= dialogues.length) shadowIdx = 0;
+
+      const filteredRewrites = (guide.rewrites || []).filter((rw) => {
+        if (rewriteFilter === 'Writing') return rw.task.toLowerCase().includes('writing');
+        if (rewriteFilter === 'Speaking') return rw.task.toLowerCase().includes('speaking');
+        return true;
+      });
+      const curDialogue = dialogues[shadowIdx] || null;
+
+      let subHtml = '';
+      if (ielts8Sub === 'rubric') {
+        subHtml = `
+          <section class="card flex-col gap-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="card-title">📊 4 Tiêu chí Chấm điểm Chính thức IELTS (Band 6.0 → 7.0 → 8.0+)</h3>
+              <span class="badge badge-blue">${esc(guide.source)}</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:18%;">Tiêu chí</th>
+                    <th style="width:26%;">Band 6.0 (Mức đạt cơ bản)</th>
+                    <th style="width:26%;">Band 7.0 (Tốt)</th>
+                    <th style="width:30%;">Band 8.0+ (Mục tiêu xuất sắc)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(guide.criteria || []).map((c) => `
+                    <tr>
+                      <td><strong>${esc(c.code)}</strong><div class="text-xs text-muted">${esc(c.name)}</div></td>
+                      <td class="text-xs">${fmtRich(c.b6)}</td>
+                      <td class="text-xs">${fmtRich(c.b7)}</td>
+                      <td class="text-xs" style="background:rgba(16,185,129,0.06);">${fmtRich(c.b8)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      } else if (ielts8Sub === 'rewrites') {
+        subHtml = `
+          <div class="flex-col gap-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex gap-1 flex-wrap">
+                ${['ALL', 'Writing', 'Speaking'].map((f) => `<button type="button" class="reader-tab-btn ${rewriteFilter === f ? 'active' : ''}" data-rw-filter="${f}">${f === 'ALL' ? `Tất cả (${(guide.rewrites || []).length})` : f}</button>`).join('')}
+              </div>
+              <span class="text-xs text-muted">So sánh trực tiếp cách diễn đạt Band 6.0 và Band 8.0+</span>
+            </div>
+            ${filteredRewrites.map((rw) => `
+              <article class="card flex-col gap-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <span class="badge badge-blue">${esc(rw.task)}</span>
+                  <button type="button" class="btn btn-sm btn-ghost" data-i8-speak="${esc(rw.band8)}">🔊 Nghe mẫu Band 8.0+</button>
+                </div>
+                <div class="ielts-compare-grid">
+                  <div class="feedback-block wrong-box text-sm">
+                    <div class="text-xs font-bold text-error mb-1">✕ MỨC BAND 6.0</div>
+                    <div>${esc(rw.band6)}</div>
+                  </div>
+                  <div class="feedback-block right-box text-sm" style="background:var(--status-success-bg);border:1px solid var(--status-success-border);border-radius:var(--radius-sm);padding:0.75rem;">
+                    <div class="text-xs font-bold text-success mb-1">✓ NÂNG CẤP BAND 8.0+</div>
+                    <div>${esc(rw.band8)}</div>
+                  </div>
+                </div>
+                <div class="pcb-why-box text-xs"><strong>Tại sao đạt Band 8.0+:</strong> ${fmtRich(rw.why)}</div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      } else if (curDialogue) {
+        subHtml = `
+          <div class="flex-col gap-4">
+            <div class="flex gap-1 flex-wrap">
+              ${dialogues.map((d, idx) => `<button type="button" class="reader-tab-btn ${idx === shadowIdx ? 'active' : ''}" data-sh-idx="${idx}">#${idx + 1} · ${esc(d.level)}</button>`).join('')}
+            </div>
+            <section class="card flex-col gap-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <span class="badge badge-cyan">${esc(curDialogue.level)}</span>
+                  <h3 class="card-title mt-1">${esc(curDialogue.title)}</h3>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                  <button type="button" class="btn btn-sm ${shadowHideB ? 'btn-amber' : ''}" id="sh-hide-b-btn">${shadowHideB ? '👁 Hiện lời vai B' : '🙈 Ẩn lời vai B để tự nói'}</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="sh-play-all">🔊 Nghe cả hội thoại</button>
+                </div>
+              </div>
+              <div class="flex-col gap-2">
+                ${(curDialogue.turns || []).map((t) => {
+                  const isB = t.role === 'B';
+                  const hideText = isB && shadowHideB;
+                  return `
+                    <div class="example-row flex items-start justify-between gap-2" style="${isB ? 'border-left:3px solid var(--accent-primary);' : 'border-left:3px solid var(--accent-cyan);'}">
+                      <div style="flex:1;">
+                        <div class="text-xs font-bold mb-1">${isB ? '👤 Vai B (Bạn luyện nói)' : '🎙 Vai A (Giám khảo / Đồng nghiệp)'}</div>
+                        <div class="text-sm font-semibold" style="${hideText ? 'filter:blur(6px);user-select:none;' : ''}">${esc(t.en)}</div>
+                        <div class="text-xs text-muted mt-1">Gợi ý nghĩa: ${esc(t.vi)}</div>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-ghost btn-icon" data-i8-speak="${esc(t.en)}" title="Nghe câu này">🔊</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          <div class="reader-stepper-bar">
+            <div class="reader-chapter-tabs" role="tablist">
+              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rubric' ? 'active' : ''}" data-i8-sub="rubric">📊 Rubric 4 Tiêu chí Band 6→8</button>
+              <button type="button" class="reader-tab-btn ${ielts8Sub === 'rewrites' ? 'active' : ''}" data-i8-sub="rewrites">✨ 12 Bài nâng Band 6 → 8+</button>
+              <button type="button" class="reader-tab-btn ${ielts8Sub === 'shadowing' ? 'active' : ''}" data-i8-sub="shadowing">🗣 10 Hội thoại Shadowing</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="i8-goto-speech">🔊 Sang Nối âm &amp; 120 Chunks →</button>
+          </div>
+          ${subHtml}
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-i8-sub]').forEach((b) => b.addEventListener('click', () => { ielts8Sub = b.getAttribute('data-i8-sub'); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-rw-filter]').forEach((b) => b.addEventListener('click', () => { rewriteFilter = b.getAttribute('data-rw-filter'); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-sh-idx]').forEach((b) => b.addEventListener('click', () => { shadowIdx = Number(b.getAttribute('data-sh-idx')); paintIelts8Lab(panel); }));
+      panel.querySelectorAll('[data-i8-speak]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.speech) window.LexiApp.speech.speak(b.getAttribute('data-i8-speak'));
+      }));
+      const hideBtn = panel.querySelector('#sh-hide-b-btn');
+      if (hideBtn) hideBtn.addEventListener('click', () => { shadowHideB = !shadowHideB; paintIelts8Lab(panel); });
+      const playAllBtn = panel.querySelector('#sh-play-all');
+      if (playAllBtn && curDialogue) {
+        playAllBtn.addEventListener('click', () => {
+          const joined = (curDialogue.turns || []).map((t) => t.en).join('. ');
+          if (window.LexiApp.speech) window.LexiApp.speech.speak(joined, { rate: 0.95 });
+        });
+      }
+      const goSpeech = panel.querySelector('#i8-goto-speech');
+      if (goSpeech) goSpeech.addEventListener('click', () => window.LexiApp.navigate('grammar', { tab: 'speech' }));
+    }
+
+    function paintEngineeringEnglish(panel) {
+      const bridge = window.LexiApp.DUAL_TRACK_BRIDGE || {};
+      const dsLabs = bridge.datasheetReadingLabs || [];
+      const commLabs = bridge.engineeringCommLabs || [];
+      if (dsIdx >= dsLabs.length) dsIdx = 0;
+      const curDs = dsLabs[dsIdx] || null;
+      const doneCount = dsLabs.filter((d) => store.isDatasheetDone && store.isDatasheetDone(d.id)).length;
+
+      let subHtml = '';
+      if (engSub === 'datasheet' && curDs) {
+        const isDone = store.isDatasheetDone && store.isDatasheetDone(curDs.id);
+        subHtml = `
+          <div class="flex-col gap-4">
+            <div class="flex gap-1 flex-wrap">
+              ${dsLabs.map((d, idx) => {
+                const done = store.isDatasheetDone && store.isDatasheetDone(d.id);
+                return `<button type="button" class="reader-tab-btn ${idx === dsIdx ? 'active' : ''}" data-ds-idx="${idx}">${done ? '✓ ' : ''}Lab ${idx + 1}</button>`;
+              }).join('')}
+            </div>
+
+            <section class="card flex-col gap-3">
+              <div class="flex items-start justify-between flex-wrap gap-2">
+                <div>
+                  <div class="flex gap-2 flex-wrap">
+                    <span class="badge badge-cyan">${esc(curDs.cefr)}</span>
+                    <span class="badge badge-blue">${esc(curDs.source)}</span>
+                  </div>
+                  <h3 class="card-title mt-2">${esc(curDs.title)}</h3>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" class="btn btn-sm" id="ds-speak-btn">🔊 Nghe đọc Datasheet</button>
+                  <button type="button" class="btn btn-sm ${isDone ? 'btn-primary' : ''}" id="ds-done-toggle">${isDone ? '✓ Đã hoàn thành' : 'Đánh dấu đã hiểu'}</button>
+                </div>
+              </div>
+
+              <div class="formula-box focus-prose" style="font-family:var(--font-sans);font-size:0.93rem;line-height:1.78;">
+                ${esc(curDs.excerpt)}
+              </div>
+
+              <div>
+                <div class="text-xs font-bold text-muted mb-2">📌 THUẬT NGỮ TRỌNG TÂM TRONG ĐOẠN TRÍCH</div>
+                <div class="flex-col gap-1">
+                  ${(curDs.glossary || []).map(([term, meaning]) => `
+                    <div class="text-xs"><strong style="color:var(--accent-primary);">${esc(term)}</strong>: ${esc(meaning)}</div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="flex-col gap-3 mt-1">
+                <div class="text-xs font-bold text-muted">✅ KIỂM TRA ĐỌC HIỂU THÔNG SỐ (${(curDs.questions || []).length} câu)</div>
+                ${(curDs.questions || []).map((q, qIdx) => {
+                  const key = `${curDs.id}-${qIdx}`;
+                  const picked = dsAnswers[key];
+                  const answered = picked !== undefined;
+                  const correct = picked === q.ans;
+                  return `
+                    <div class="card flex-col gap-2" style="padding:0.85rem; background:var(--bg-surface-muted);">
+                      <div class="font-semibold text-sm">Câu ${qIdx + 1}: ${esc(q.q)}</div>
+                      <div class="flex-col gap-1">
+                        ${(q.opts || []).map((opt, oIdx) => {
+                          let cls = 'btn btn-sm';
+                          if (answered && oIdx === q.ans) cls += ' btn-primary';
+                          else if (answered && oIdx === picked && !correct) cls += ' btn-danger-outline';
+                          return `<button type="button" class="${cls}" style="justify-content:flex-start;text-align:left;" data-ds-ans="${key}|${oIdx}">${String.fromCharCode(65 + oIdx)}. ${esc(opt)}</button>`;
+                        }).join('')}
+                      </div>
+                      ${answered ? `<div class="text-xs mt-1 ${correct ? 'text-success' : 'text-error'}"><strong>${correct ? '✓ Chính xác!' : '✕ Chưa đúng:'}</strong> ${esc(q.exp)}</div>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </div>
+        `;
+      } else {
+        const cats = ['ALL', ...Array.from(new Set(commLabs.map((c) => c.cat)))];
+        const filteredComm = commLabs.filter((c) => commCat === 'ALL' || c.cat === commCat);
+        subHtml = `
+          <div class="flex-col gap-4">
+            <div class="flex gap-1 flex-wrap">
+              ${cats.map((ct) => `<button type="button" class="reader-tab-btn ${commCat === ct ? 'active' : ''}" data-comm-cat="${esc(ct)}">${ct === 'ALL' ? `Tất cả (${commLabs.length})` : esc(ct)}</button>`).join('')}
+            </div>
+            <div class="flex-col gap-3">
+              ${filteredComm.map((cm) => `
+                <article class="card flex-col gap-3">
+                  <div class="flex items-start justify-between flex-wrap gap-2">
+                    <div>
+                      <span class="badge badge-cyan">${esc(cm.cat)}</span>
+                      <h3 class="card-title mt-1">${fmtRich(cm.title)}</h3>
+                      <div class="text-xs text-muted">${esc(cm.situation)}</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary" data-comm-speak="${esc(cm.en)}">🔊 Nghe mẫu EN</button>
+                  </div>
+                  <div class="example-row focus-prose">
+                    <div class="text-sm font-semibold">${esc(cm.en)}</div>
+                    <div class="text-xs text-muted mt-2">${esc(cm.vi)}</div>
+                  </div>
+                  <div class="flex gap-1 flex-wrap">
+                    ${(cm.keyChunks || []).map((k) => `<span class="badge badge-blue">${esc(k)}</span>`).join('')}
+                  </div>
+                </article>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          <div class="reader-stepper-bar">
+            <div class="reader-chapter-tabs" role="tablist">
+              <button type="button" class="reader-tab-btn ${engSub === 'datasheet' ? 'active' : ''}" data-eng-sub="datasheet">📄 8 Bài đọc Datasheet (${doneCount}/${dsLabs.length})</button>
+              <button type="button" class="reader-tab-btn ${engSub === 'comm' ? 'active' : ''}" data-eng-sub="comm">💬 12 Kịch bản Giao tiếp Kỹ sư</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="eng-goto-vocab">📘 Kho 183 Từ vựng Nhúng/PCB →</button>
+          </div>
+          ${subHtml}
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-eng-sub]').forEach((b) => b.addEventListener('click', () => { engSub = b.getAttribute('data-eng-sub'); paintEngineeringEnglish(panel); }));
+      panel.querySelectorAll('[data-ds-idx]').forEach((b) => b.addEventListener('click', () => { dsIdx = Number(b.getAttribute('data-ds-idx')); paintEngineeringEnglish(panel); }));
+      panel.querySelectorAll('[data-comm-cat]').forEach((b) => b.addEventListener('click', () => { commCat = b.getAttribute('data-comm-cat'); paintEngineeringEnglish(panel); }));
+      panel.querySelectorAll('[data-comm-speak]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.speech) window.LexiApp.speech.speak(b.getAttribute('data-comm-speak'));
+      }));
+      const dsSpeak = panel.querySelector('#ds-speak-btn');
+      if (dsSpeak && curDs) dsSpeak.addEventListener('click', () => { if (window.LexiApp.speech) window.LexiApp.speech.speak(curDs.excerpt, { rate: 0.92 }); });
+      const dsDoneBtn = panel.querySelector('#ds-done-toggle');
+      if (dsDoneBtn && curDs) {
+        dsDoneBtn.addEventListener('click', () => {
+          if (store.toggleDatasheetDone) store.toggleDatasheetDone(curDs.id);
+          paintEngineeringEnglish(panel);
+        });
+      }
+      panel.querySelectorAll('[data-ds-ans]').forEach((b) => b.addEventListener('click', () => {
+        const [key, oIdxStr] = b.getAttribute('data-ds-ans').split('|');
+        dsAnswers[key] = Number(oIdxStr);
+        if (curDs && (curDs.questions || []).every((q, qi) => dsAnswers[`${curDs.id}-${qi}`] === q.ans)) {
+          if (store.toggleDatasheetDone) store.toggleDatasheetDone(curDs.id, true);
+        }
+        paintEngineeringEnglish(panel);
+      }));
+      const goVocab = panel.querySelector('#eng-goto-vocab');
+      if (goVocab) goVocab.addEventListener('click', () => window.LexiApp.navigate('embedded', { tab: 'english' }));
+    }
+
     function paint() {
       stopExtras();
       const bands = store.calculateSkillBands();
@@ -1356,12 +1667,11 @@ window.LexiApp.views = window.LexiApp.views || {};
         <div class="flex-col gap-5">
           <div class="flex items-start justify-between flex-wrap gap-3">
             <div>
-              <h2 class="section-heading">Luyện đủ 4 Kỹ năng IELTS (Mục tiêu Band 8.0)</h2>
-              <p class="section-subtitle">Luyện từng kỹ năng tại đây hoặc mở phòng thi để làm đề đủ phần.</p>
+              <h2 class="section-heading">Luyện 4 Kỹ năng · IELTS 8.0+ Lab · Engineering English</h2>
+              <p class="section-subtitle">Luyện từng kỹ năng, nâng cấp câu Band 6 → 8.0+ và đọc hiểu trực tiếp Datasheet/App Note thật.</p>
               <button type="button" class="btn btn-primary mt-2" id="fp-open">Chọn band và đề thi IELTS · TOEIC</button>
             </div>
             <div class="flex gap-2 flex-wrap">
-              <span class="text-sm text-muted">Chỉ số luyện tập nội bộ</span>
               <span class="badge badge-blue">Nghe: ${bands.listening.toFixed(1)}</span>
               <span class="badge badge-amber">Nói: ${bands.speaking.toFixed(1)}</span>
               <span class="badge badge-green">Đọc: ${bands.reading.toFixed(1)}</span>
@@ -1369,11 +1679,13 @@ window.LexiApp.views = window.LexiApp.views || {};
             </div>
           </div>
 
-          <div class="tabs" role="tablist" aria-label="4 kỹ năng IELTS">
+          <div class="tabs" role="tablist" aria-label="Kỹ năng Tiếng Anh & IELTS 8.0">
             <button type="button" role="tab" class="tab-btn ${activeTab === 'listening' ? 'active' : ''}" data-sk-tab="listening">🎧 Nghe (3 cấp)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'speaking' ? 'active' : ''}" data-sk-tab="speaking">🎙 Nói (3 cấp)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'reading' ? 'active' : ''}" data-sk-tab="reading">📖 Đọc (${data.reading.length} bài)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'writing' ? 'active' : ''}" data-sk-tab="writing">✍ Viết (${data.writing.length} đề)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'ielts8' ? 'active' : ''}" data-sk-tab="ielts8">🏆 IELTS 8.0+ Lab</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'engineering' ? 'active' : ''}" data-sk-tab="engineering">⚙ Engineering English</button>
           </div>
 
           <div id="skills-panel"></div>
@@ -1389,6 +1701,8 @@ window.LexiApp.views = window.LexiApp.views || {};
       if (activeTab === 'listening') paintListening(panel);
       else if (activeTab === 'speaking') paintSpeaking(panel);
       else if (activeTab === 'reading') paintReading(panel);
+      else if (activeTab === 'ielts8') paintIelts8Lab(panel);
+      else if (activeTab === 'engineering') paintEngineeringEnglish(panel);
       else paintWriting(panel);
     }
 

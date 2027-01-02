@@ -112,6 +112,8 @@ window.LexiApp = window.LexiApp || {};
         labDrafts: {},
         interviewDone: {},
         pcbChecks: {},
+        dualDailyChecks: {},
+        datasheetDone: {},
         quizBestScore: 0
       }
     };
@@ -145,7 +147,7 @@ window.LexiApp = window.LexiApp || {};
         !Array.isArray(oVal)
       ) {
         // Do not recursively merge dictionary maps (completedChapters, srs, mistakes, skill maps, embedded maps)
-        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks'].includes(key)) {
+        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone'].includes(key)) {
           out[key] = { ...oVal };
         } else {
           out[key] = deepMerge(bVal, oVal);
@@ -1006,15 +1008,51 @@ window.LexiApp = window.LexiApp || {};
         labDrafts: {},
         interviewDone: {},
         pcbChecks: {},
+        dualDailyChecks: {},
+        datasheetDone: {},
         quizBestScore: 0
       };
     }
     const e = state.embedded;
-    ['lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks'].forEach((k) => {
+    ['lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone'].forEach((k) => {
       if (!e[k] || typeof e[k] !== 'object') e[k] = {};
     });
     if (typeof e.quizBestScore !== 'number') e.quizBestScore = 0;
     return e;
+  }
+
+  function getDualDailyChecks() {
+    const e = ensureEmbeddedState();
+    const today = getTodayStr();
+    return (e.dualDailyChecks && e.dualDailyChecks[today]) ? { ...e.dualDailyChecks[today] } : {};
+  }
+
+  function toggleDualDailyCheck(slotId) {
+    const e = ensureEmbeddedState();
+    const today = getTodayStr();
+    if (!e.dualDailyChecks[today] || typeof e.dualDailyChecks[today] !== 'object') {
+      e.dualDailyChecks[today] = {};
+    }
+    if (e.dualDailyChecks[today][slotId]) delete e.dualDailyChecks[today][slotId];
+    else e.dualDailyChecks[today][slotId] = true;
+    touchStreak();
+    save();
+    return Boolean(e.dualDailyChecks[today][slotId]);
+  }
+
+  function isDatasheetDone(id) {
+    const e = ensureEmbeddedState();
+    return Boolean(e.datasheetDone && e.datasheetDone[id]);
+  }
+
+  function toggleDatasheetDone(id, forceVal) {
+    const e = ensureEmbeddedState();
+    const next = typeof forceVal === 'boolean' ? forceVal : !e.datasheetDone[id];
+    if (next) e.datasheetDone[id] = true;
+    else delete e.datasheetDone[id];
+    touchStreak();
+    save();
+    return Boolean(e.datasheetDone[id]);
   }
 
   function getEmbeddedState() {
@@ -1075,7 +1113,7 @@ window.LexiApp = window.LexiApp || {};
     const ivList = (window.LexiApp.EMBEDDED_INTERVIEW_KIT && window.LexiApp.EMBEDDED_INTERVIEW_KIT.questions) || [];
     const pcbList = (window.LexiApp.EMBEDDED_PCB_ACADEMY && window.LexiApp.EMBEDDED_PCB_ACADEMY.checklist) || [];
     if (!data) {
-      return { lessonsDone: 0, lessonsTotal: 0, lessonsPct: 0, swMastered: 0, swTotal: 0, projectsDone: 0, projectsTotal: 0, gateDone: 0, gateTotal: 6, quizSolved: 0, quizTotal: 110, labsDone: 0, labsTotal: labs.length, interviewDone: 0, interviewTotal: ivList.length, pcbChecksDone: 0, pcbChecksTotal: pcbList.length };
+      return { lessonsDone: 0, lessonsTotal: 0, lessonsPct: 0, swMastered: 0, swTotal: 0, projectsDone: 0, projectsTotal: 0, gateDone: 0, gateTotal: 6, quizSolved: 0, quizTotal: 164, labsDone: 0, labsTotal: labs.length, interviewDone: 0, interviewTotal: ivList.length, pcbChecksDone: 0, pcbChecksTotal: pcbList.length };
     }
     const allLessons = data.phases.flatMap((p) => p.lessons);
     const lessonsDone = allLessons.filter((l) => e.lessons[l.id]).length;
@@ -1178,6 +1216,10 @@ window.LexiApp = window.LexiApp || {};
     saveEmbeddedLabDraft,
     recordEmbeddedQuiz,
     getEmbeddedSummary,
+    getDualDailyChecks,
+    toggleDualDailyCheck,
+    isDatasheetDone,
+    toggleDatasheetDone,
     resetAllData,
     touchStreak
   };

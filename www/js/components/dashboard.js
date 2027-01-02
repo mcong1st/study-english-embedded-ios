@@ -2,17 +2,29 @@ window.LexiApp = window.LexiApp || {};
 window.LexiApp.views = window.LexiApp.views || {};
 
 (function () {
+  let pomoTimerId = null;
+  let pomoMode = '25'; // '25' | '50'
+  let pomoSecondsLeft = 25 * 60;
+  let pomoRunning = false;
+
   function esc(str) {
     return window.LexiApp.components.quizEngine.escapeHtml(str);
   }
 
+  function fmtClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${m}:${r}`;
+  }
+
   function renderSvgChart(days, mode) {
     const w = 680;
-    const h = 190;
+    const h = 180;
     const padL = 32;
     const padR = 14;
-    const padT = 18;
-    const padB = 28;
+    const padT = 16;
+    const padB = 26;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
     const values = days.map((d) => (mode === 'exercises' ? d.exercises : d.minutes));
@@ -44,10 +56,55 @@ window.LexiApp.views = window.LexiApp.views || {};
     return `<svg viewBox="0 0 ${w} ${h}" class="progress-svg" role="img" aria-label="Biểu đồ tiến độ học tập">${gridLines}${bars}</svg>`;
   }
 
+  function cleanup() {
+    if (pomoTimerId) {
+      clearInterval(pomoTimerId);
+      pomoTimerId = null;
+    }
+    pomoRunning = false;
+  }
+
   function render(container) {
     const store = window.LexiApp.store;
-    let chartRange = '7'; // '7' | '30'
-    let chartMetric = 'minutes'; // 'minutes' | 'exercises'
+    let chartRange = '7';
+    let chartMetric = 'minutes';
+
+    function updateClockDom() {
+      const clockEl = container.querySelector('#pomo-clock');
+      const toggleBtn = container.querySelector('#pomo-toggle-btn');
+      if (clockEl) clockEl.textContent = fmtClock(pomoSecondsLeft);
+      if (toggleBtn) toggleBtn.textContent = pomoRunning ? '⏸ Tạm dừng' : '▶ Bắt đầu';
+    }
+
+    function stopTimer() {
+      if (pomoTimerId) {
+        clearInterval(pomoTimerId);
+        pomoTimerId = null;
+      }
+      pomoRunning = false;
+      updateClockDom();
+    }
+
+    function startTimer() {
+      if (pomoRunning) return;
+      pomoRunning = true;
+      updateClockDom();
+      pomoTimerId = setInterval(() => {
+        pomoSecondsLeft -= 1;
+        if (pomoSecondsLeft <= 0) {
+          stopTimer();
+          const mins = pomoMode === '50' ? 50 : 25;
+          pomoSecondsLeft = mins * 60;
+          if (store.logStudyMinute) store.logStudyMinute(mins);
+          if (window.LexiApp.ui) {
+            window.LexiApp.ui.toast(`Hoàn thành phiên Pomodoro ${mins} phút! Đã ghi nhận vào biểu đồ học tập.`, 'success');
+          }
+          paint();
+          return;
+        }
+        updateClockDom();
+      }, 1000);
+    }
 
     function paint() {
       const state = store.getState();
@@ -60,202 +117,183 @@ window.LexiApp.views = window.LexiApp.views || {};
       const stages = (window.LexiApp.CURRICULUM && window.LexiApp.CURRICULUM.stages) || [];
       const allChapters = stages.flatMap((s) => s.chapters);
       const completedChaptersCount = allChapters.filter((ch) => state.completedChapters[ch.id] && state.completedChapters[ch.id].completedAt).length;
-      const roadmapPct = Math.round((completedChaptersCount / Math.max(1, allChapters.length)) * 100);
-
-      const estBand = store.calculateEstimatedBand();
-      const cefr = store.getCefrLevel ? store.getCefrLevel() : 'A0';
       const targetBand = Number(profile.targetBand) || 8.0;
       const skillBands = store.calculateSkillBands();
       const unresolvedCount = store.getUnresolvedMistakesCount();
-      const masteredVocab = Object.values(state.srs || {}).filter((e) => e.level >= 2).length;
-      const totalLearnedVocab = Object.keys(state.srs || {}).length;
+      const dueSrs = store.getDueSrsWords ? store.getDueSrsWords().length : 0;
       const studyStats = store.getStudyStats ? store.getStudyStats() : { totalHours: 0, totalMinutes: 0, totalExercises: 0, days7: [], days30: [] };
       const rec = store.getNextLessonRecommendation ? store.getNextLessonRecommendation() : { title: 'Bắt đầu học', reason: '', route: 'roadmap', params: {}, badge: 'Phase 1' };
       const drafts = store.listExamProgress ? store.listExamProgress() : [];
 
+      const es = store.getEmbeddedSummary ? store.getEmbeddedSummary() : { lessonsDone: 0, lessonsTotal: 70, lessonsPct: 0, labsDone: 0, labsTotal: 50, quizSolved: 0, quizTotal: 164, interviewDone: 0, interviewTotal: 85, pcbChecksDone: 0, pcbChecksTotal: 26 };
+      const phase = window.LexiApp.roadmapPhase ? window.LexiApp.roadmapPhase(state) : { id: 0, cefr: 'A0' };
+      const dualBridge = window.LexiApp.DUAL_TRACK_BRIDGE || {};
+      const dualSlots = Array.isArray(dualBridge.dailyDualPlan) ? dualBridge.dailyDualPlan : [];
+      const dualChecks = store.getDualDailyChecks ? store.getDualDailyChecks() : {};
+      const dualDoneCount = dualSlots.filter((sl) => dualChecks[sl.id]).length;
+      const docsCount = (window.LexiApp.EMBEDDED_OFFICIAL_DOCS || []).length || 32;
+
       const skillPairs = [
-        ['listening', 'Nghe (Listening)', skillBands.listening, `${(window.LexiApp.SKILLS_DATA.listening.spellingWords || window.LexiApp.SKILLS_DATA.listening.wordDrills).length} từ · 40 câu · 12 bài`],
-        ['speaking', 'Nói (Speaking)', skillBands.speaking, '35 từ · 30 câu · 12 đề'],
-        ['reading', 'Đọc (Reading)', skillBands.reading, 'Highlight · 12 bài đọc'],
-        ['writing', 'Viết (Writing)', skillBands.writing, 'Nhận xét trên máy']
+        ['listening', 'Listening', skillBands.listening],
+        ['speaking', 'Speaking', skillBands.speaking],
+        ['reading', 'Reading', skillBands.reading],
+        ['writing', 'Writing', skillBands.writing]
       ];
       const weakestSkill = [...skillPairs].sort((a, b) => a[2] - b[2])[0];
       const days = chartRange === '30' ? studyStats.days30 : studyStats.days7;
 
-      const grammarDoneToday = state.daily.grammarDoneDate === today;
-      const vocabDoneToday = learnedToday >= Math.min(totalDaily, Number(profile.dailyGoal) || 10);
-      const mistakeDoneToday = state.daily.mistakesReviewedDate === today || unresolvedCount === 0;
+      const trackBadge = (t) => {
+        if (t === 'english') return '<span class="badge badge-blue">🇬🇧 IELTS 8.0</span>';
+        if (t === 'pcb') return '<span class="badge" style="background:rgba(99,102,241,0.12);color:#6366f1;border:1px solid rgba(99,102,241,0.3);">🔌 PCB</span>';
+        return '<span class="badge badge-cyan">⚡ Nhúng</span>';
+      };
 
       container.innerHTML = `
-        <div class="flex-col gap-6">
-          ${(() => {
-            const es = store.getEmbeddedSummary ? store.getEmbeddedSummary() : { lessonsDone: 0, lessonsTotal: 70, lessonsPct: 0, swMastered: 0, swTotal: 15, projectsDone: 0, projectsTotal: 8, labsDone: 0, labsTotal: 38, quizSolved: 0, quizTotal: 140, interviewDone: 0, interviewTotal: 70 };
-            const hbTotal = (window.LexiApp.EMBEDDED_INTERVIEW_KIT && window.LexiApp.EMBEDDED_INTERVIEW_KIT.handbooks && window.LexiApp.EMBEDDED_INTERVIEW_KIT.handbooks.length) || 22;
-            const pdfUrl = (window.LexiApp.EMBEDDED_DATA && window.LexiApp.EMBEDDED_DATA.pdfUrl) || 'docs/Lo_Trinh_Tieng_Anh_va_Ky_Thuat_Nhung_A_den_B.pdf';
-            const commTotal = (window.LexiApp.EMBEDDED_DATA && window.LexiApp.EMBEDDED_DATA.basicCommTopics && window.LexiApp.EMBEDDED_DATA.basicCommTopics.length) || 25;
-            const phase = window.LexiApp.roadmapPhase ? window.LexiApp.roadmapPhase(state) : { id: 0, cefr };
-            const dueSrs = store.getDueSrsWords ? store.getDueSrsWords().length : 0;
-            return `
-              <section class="ws-portal-grid" aria-label="2 Không gian học tập độc lập">
-                <!-- KHÔNG GIAN 1: TIẾNG ANH -->
-                <div class="ws-portal-card en-portal">
-                  <div class="flex-col gap-3">
-                    <div class="ws-portal-head">
-                      <div>
-                        <span class="badge badge-blue">🇬🇧 KHÔNG GIAN 1 · TIẾNG ANH</span>
-                        <h3 class="ws-portal-title">Mất gốc → Giao tiếp → TOEIC &amp; IELTS</h3>
-                        <p class="text-xs text-muted" style="margin:0;">Ca 1 (60p/ngày): 44 âm IPA, ${commTotal} chủ đề Giao tiếp, 2.100+ từ vựng SRS &amp; Luyện thi 4 kỹ năng.</p>
-                      </div>
-                    </div>
-                    <div class="ws-portal-metrics">
-                      <div class="ws-portal-metric">
-                        <strong>Phase ${phase.id + 1}/6</strong>
-                        <span>${esc(phase.cefr)} · Mục tiêu ${targetBand.toFixed(1)}</span>
-                      </div>
-                      <div class="ws-portal-metric">
-                        <strong>${learnedToday}/${totalDaily}</strong>
-                        <span>Từ hôm nay · ${dueSrs} ôn SRS</span>
-                      </div>
-                      <div class="ws-portal-metric">
-                        <strong>${commTotal} chủ đề</strong>
-                        <span>Giao tiếp + 14 Ngữ pháp</span>
-                      </div>
-                    </div>
+        <div class="flex-col gap-5">
+          <!-- TẦNG 1: 3 KHÔNG GIAN ĐỘC LẬP & GỌN GÀNG -->
+          <section class="ws-portal-grid-3" aria-label="3 Không gian học tập độc lập">
+            <!-- KHÔNG GIAN 1: TIẾNG ANH IELTS 8.0+ -->
+            <div class="ws-portal-card en-portal">
+              <div class="flex-col gap-3">
+                <div>
+                  <span class="badge badge-blue">🇬🇧 KHÔNG GIAN 1 · IELTS 8.0+</span>
+                  <h3 class="ws-portal-title">Mất gốc → Giao tiếp → IELTS 8.0+</h3>
+                  <p class="text-xs text-muted" style="margin:0;">Nối âm, 120 Chunks C1/C2, Rubric 8.0+, 10 Shadowing &amp; 8 Datasheet Labs.</p>
+                </div>
+                <div class="ws-portal-metrics">
+                  <div class="ws-portal-metric">
+                    <strong>Phase ${phase.id + 1}/6</strong>
+                    <span>${esc(phase.cefr)} · Aim ${targetBand.toFixed(1)}</span>
                   </div>
-                  <div class="ws-portal-actions">
-                    <button type="button" class="btn btn-sm btn-primary" data-goto="roadmap">📘 Vào Tiếng Anh →</button>
-                    <button type="button" class="btn btn-sm" data-goto="grammar">✍ Ngữ pháp</button>
-                    <button type="button" class="btn btn-sm" data-goto="skills">🎧 4 Kỹ năng</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-goto="tests">🎓 Phòng thi</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-goto="club">🗂 Flashcard</button>
+                  <div class="ws-portal-metric">
+                    <strong>${learnedToday}/${totalDaily} từ</strong>
+                    <span>Hôm nay · ${dueSrs} ôn SRS</span>
                   </div>
                 </div>
+              </div>
+              <div class="ws-portal-actions">
+                <button type="button" class="btn btn-sm btn-primary" data-goto="roadmap">📘 Vào Tiếng Anh →</button>
+                <button type="button" class="btn btn-sm" data-open-skill="ielts8">🏆 IELTS 8.0 Lab</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-goto="grammar">✍ Ngữ pháp</button>
+              </div>
+            </div>
 
-                <!-- KHÔNG GIAN 2: LẬP TRÌNH NHÚNG -->
-                <div class="ws-portal-card emb-portal">
-                  <div class="flex-col gap-3">
-                    <div class="ws-portal-head">
-                      <div>
-                        <span class="badge badge-cyan">⚡ KHÔNG GIAN 2 · LẬP TRÌNH NHÚNG (A → B)</span>
-                        <h3 class="ws-portal-title">Cốt lõi Điện tử &amp; C → STM32 → PCB 2-4-6-8L → RTOS → Linux</h3>
-                        <p class="text-xs text-muted" style="margin:0;">Ca 2 (90–120p/ngày): 70 Bài giảng cốt lõi chuẩn quốc tế → Thiết kế PCB 2-4-6-8 lớp → Code tay → Phỏng vấn.</p>
-                      </div>
-                    </div>
-                    <div class="ws-portal-metrics">
-                      <div class="ws-portal-metric">
-                        <strong>${es.lessonsDone}/${es.lessonsTotal}</strong>
-                        <span>Bài giảng + ${hbTotal} Sổ tay</span>
-                      </div>
-                      <div class="ws-portal-metric">
-                        <strong>${es.labsDone || 0}/${es.labsTotal || 38}</strong>
-                        <span>Bài Code tay đa dạng</span>
-                      </div>
-                      <div class="ws-portal-metric">
-                        <strong>${es.quizSolved || 0}/${es.quizTotal || 140}</strong>
-                        <span>Quiz · ${es.interviewDone || 0}/${es.interviewTotal || 70} PV</span>
-                      </div>
-                    </div>
+            <!-- KHÔNG GIAN 2: LẬP TRÌNH NHÚNG -->
+            <div class="ws-portal-card emb-portal">
+              <div class="flex-col gap-3">
+                <div>
+                  <span class="badge badge-cyan">⚡ KHÔNG GIAN 2 · LẬP TRÌNH NHÚNG</span>
+                  <h3 class="ws-portal-title">C Bare-Metal → STM32 → RTOS → Linux</h3>
+                  <p class="text-xs text-muted" style="margin:0;">70 bài (200 chương dạng tab chống rối), 50 Code tay, 4 Máy tính &amp; ${docsCount} Tài liệu gốc.</p>
+                </div>
+                <div class="ws-portal-metrics">
+                  <div class="ws-portal-metric">
+                    <strong>${es.lessonsDone}/${es.lessonsTotal} bài</strong>
+                    <span>${es.labsDone}/${es.labsTotal} Code tay</span>
                   </div>
-                  <div class="ws-portal-actions">
-                    <button type="button" class="btn btn-sm btn-primary" style="background:#0891b2;border-color:#0891b2;" data-jump="embedded" data-section="roadmap">📖 ${es.lessonsTotal} Lý thuyết &amp; ${hbTotal} Sổ tay →</button>
-                    <button type="button" class="btn btn-sm" data-jump="embedded" data-section="pcb">🔌 PCB 12 Cấp · Stackup 2-4-6-8L</button>
-                    <button type="button" class="btn btn-sm" data-jump="embedded" data-section="labs">💻 ${es.labsTotal} Code tay</button>
-                    <button type="button" class="btn btn-sm" data-jump="embedded" data-section="interview">🎯 ${es.interviewTotal} Phỏng vấn</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-jump="embedded" data-section="quiz">⚡ ${es.quizTotal} Quiz</button>
-                    <a class="btn btn-sm btn-amber" href="${esc(pdfUrl)}" target="_blank" rel="noopener" download>⬇ PDF</a>
+                  <div class="ws-portal-metric">
+                    <strong>${es.quizSolved}/${es.quizTotal}</strong>
+                    <span>Quiz · ${es.interviewDone}/${es.interviewTotal} PV</span>
                   </div>
                 </div>
-              </section>
-            `;
-          })()}
-          <section class="welcome-path">
-            <div><span class="club-kicker">STUDY ENGLISH / DAILY ENGLISH</span>
-              <h2>Chào ${esc(profile.name || 'bạn')}!</h2>
-              <p>${learnedToday>=totalDaily?'Bạn đã hoàn thành bộ từ hôm nay. Thử nghe một đoạn hội thoại nhé!':'Hôm nay bạn đã học '+learnedToday+' trong '+totalDaily+' từ. Tiếp tục với một lượt thẻ ngắn nhé!'}</p>
-              <div class="flex gap-2 flex-wrap">
-                <button class="btn" data-jump="daily-vocab">Học từ hôm nay</button>
-                <button class="btn" data-jump="daily-vocab" data-section="real">Giao tiếp &amp; Đọc tài liệu</button>
-                <button class="btn" id="dash-placement-btn">Kiểm tra đầu vào</button>
+              </div>
+              <div class="ws-portal-actions">
+                <button type="button" class="btn btn-sm btn-primary" style="background:#0891b2;border-color:#0891b2;" data-jump-emb="roadmap">📖 Vào Nhúng →</button>
+                <button type="button" class="btn btn-sm" data-jump-emb="labs">💻 50 Code</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-jump-emb="roadmap" data-rm-sub="resources">🧮 Máy tính</button>
               </div>
             </div>
-            <div class="word-slip"><small>TỪ VỰNG TRONG NGÀY</small>
-              <strong>${esc(dailyWords[0]?.word||'make progress')}</strong>
-              <span>${esc(dailyWords[0]?.meaning||'tiến bộ')}</span>
-              <button class="btn btn-sm" id="word-sound">Nghe phát âm</button>
+
+            <!-- KHÔNG GIAN 3: THIẾT KẾ MẠCH PCB -->
+            <div class="ws-portal-card pcb-portal">
+              <div class="flex-col gap-3">
+                <div>
+                  <span class="badge" style="background:rgba(99,102,241,0.12);color:#6366f1;border:1px solid rgba(99,102,241,0.3);">🔌 KHÔNG GIAN 3 · THIẾT KẾ PCB</span>
+                  <h3 class="ws-portal-title">2 · 4 · 6 · 8 Lớp · EMC/SI · Đồ án A→Z</h3>
+                  <p class="text-xs text-muted" style="margin:0;">12 Cấp (36 chương dạng tab), 4 phần mềm EDA, 4 Máy tính IPC/RF/Buck &amp; 26 điểm Gerber.</p>
+                </div>
+                <div class="ws-portal-metrics">
+                  <div class="ws-portal-metric">
+                    <strong>12 Cấp</strong>
+                    <span>Stackup 2·4·6·8L</span>
+                  </div>
+                  <div class="ws-portal-metric">
+                    <strong>${es.pcbChecksDone || 0}/${es.pcbChecksTotal || 26}</strong>
+                    <span>Checklist Gerber</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ws-portal-actions">
+                <button type="button" class="btn btn-sm btn-primary" style="background:#6366f1;border-color:#6366f1;" data-jump-pcb="levels">🔌 Vào PCB →</button>
+                <button type="button" class="btn btn-sm" data-jump-pcb="capstone">🏗 Đồ án A→Z</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-jump-pcb="calc">📏 4 Máy tính</button>
+              </div>
             </div>
           </section>
-          <section><h3 class="card-title">Lối tắt luyện nhanh</h3>
-            <div class="jump-grid">
-            ${[
-              ['club','cards','Flashcard','Lật thẻ và ôn từ khó','M5 6h14v15H5z M8 3h14v15 M9 11h6 M9 15h4'],
-              ['club','radio','Radio','15 bài nghe theo câu','M3 14v-3a9 9 0 0 1 18 0v3 M3 13h4v7H5a2 2 0 0 1-2-2z M21 13h-4v7h2a2 2 0 0 0 2-2z'],
-              ['club','write','Nghe chép','Gõ và kiểm tra câu','M4 20l1-5L17 3l4 4L9 19z M14 6l4 4 M13 21h8'],
-              ['media','songs','Học qua nhạc','Nghe và điền từ','M9 17V5l12-3v13 M9 17a3 3 0 1 1-3-3h3 M21 15a3 3 0 1 1-3-3h3'],
-              ['tests','path','Đề theo mục tiêu','IELTS · TOEIC đủ phần','M3 20h18 M5 16v-4h3v4 M11 16V8h3v8 M17 16V4h3v12'],
-              ['skills','speaking','Luyện nói','Tập phản xạ tiếng Anh','M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10a7 7 0 0 0 14 0 M12 17v5 M9 22h6'],
-              ['embedded','roadmap','Kỹ thuật Nhúng','MCU, PCB, RTOS, Linux','M7 7h10v10H7z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 15h3 M1 9h3 M1 15h3']
-            ].map(([route,tab,title,desc,path])=>`<button data-jump="${route}" data-section="${tab}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span><strong>${title}</strong><small>${desc}</small></span></button>`).join('')}
+
+          <!-- TẦNG 2: KẾ HOẠCH SONG SONG 3 MẢNG HÔM NAY + POMODORO -->
+          <section class="card flex-col gap-3" aria-label="Lịch học 3 mảng hôm nay">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title">Lịch học 3 mảng hôm nay (${today.split('-').reverse().join('/')})</h3>
+                <p class="text-xs text-muted" style="margin:0.15rem 0 0;">Học song song 2,5–3 giờ/ngày: giữ nhịp IELTS 8.0+ đồng thời luyện tay Nhúng &amp; PCB.</p>
+              </div>
+              <span class="badge ${dualDoneCount === dualSlots.length && dualSlots.length > 0 ? 'badge-green' : 'badge-cyan'}">${dualDoneCount}/${dualSlots.length || 5} ca xong</span>
+            </div>
+
+            <!-- Pomodoro Bar -->
+            <div class="pomodoro-bar">
+              <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-xs font-semibold text-muted">⏱ POMODORO TẬP TRUNG</span>
+                <span id="pomo-clock" class="pomodoro-clock">${fmtClock(pomoSecondsLeft)}</span>
+                <div class="flex gap-1">
+                  <button type="button" class="btn btn-sm ${pomoMode === '25' ? 'btn-primary' : 'btn-ghost'}" data-pomo-mode="25">25/5</button>
+                  <button type="button" class="btn btn-sm ${pomoMode === '50' ? 'btn-primary' : 'btn-ghost'}" data-pomo-mode="50">50/10</button>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" class="btn btn-sm btn-primary" id="pomo-toggle-btn">${pomoRunning ? '⏸ Tạm dừng' : '▶ Bắt đầu'}</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="pomo-reset-btn">↺ Đặt lại</button>
+              </div>
+            </div>
+
+            <!-- 5 Daily Dual-Track Slots -->
+            <div class="flex-col gap-2">
+              ${dualSlots.map((sl) => {
+                const checked = Boolean(dualChecks[sl.id]);
+                return `
+                  <div class="checklist-item ${checked ? 'done' : ''}">
+                    <div class="flex items-center gap-3" style="flex:1; min-width:0;">
+                      <button type="button" class="checklist-check" data-dual-check="${esc(sl.id)}" aria-label="Đánh dấu xong ${esc(sl.title)}" style="cursor:pointer; flex-shrink:0;">${checked ? '✓' : ''}</button>
+                      <div style="min-width:0;">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          ${trackBadge(sl.pillar)}
+                          <span class="font-semibold text-sm">${esc(sl.slot)} · ${esc(sl.title)}</span>
+                        </div>
+                        <div class="text-xs text-muted mt-1">${esc(sl.desc)}</div>
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm" data-dual-open="${esc(sl.id)}">Mở →</button>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </section>
-          <!-- Top KPI Grid -->
-          <div class="grid-4">
-            <div class="card card-accent">
-              <div class="stat-label">Từ đã học hôm nay</div>
-              <div class="flex items-baseline justify-between mt-2">
-                <span class="stat-value" style="color:var(--accent-primary);">${learnedToday}/${totalDaily}</span>
-                <span class="text-xs text-muted">từ</span>
-              </div>
-              <div class="progress-track mt-3">
-                <div class="progress-fill" style="width:${Math.min(100,100*learnedToday/totalDaily)}%"></div>
-              </div>
-            </div>
 
-            <div class="card">
-              <div class="stat-label">Tiến độ lộ trình</div>
-              <div class="flex items-baseline justify-between mt-2">
-                <span class="stat-value">${roadmapPct}%</span>
-                <span class="badge badge-blue">${completedChaptersCount}/${allChapters.length} bài</span>
-              </div>
-              <div class="progress-track mt-3">
-                <div class="progress-fill" style="width:${roadmapPct}%"></div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="stat-label">Tổng giờ học &amp; Chuỗi ngày</div>
-              <div class="flex items-baseline justify-between mt-2">
-                <span class="stat-value">${studyStats.totalHours}h</span>
-                <span class="badge badge-cyan">🔥 ${state.streak.count || 0} ngày</span>
-              </div>
-              <div class="text-xs text-muted mt-3">Đã tích lũy <strong>${studyStats.totalMinutes} phút</strong> · <strong>${studyStats.totalExercises}</strong> bài/đề xong</div>
-            </div>
-
-            <div class="card">
-              <div class="stat-label">Từ vựng &amp; Sổ tay lỗi sai</div>
-              <div class="flex items-baseline justify-between mt-2">
-                <span class="stat-value">${totalLearnedVocab}</span>
-                <span class="badge ${unresolvedCount > 0 ? 'badge-red' : 'badge-green'}">${unresolvedCount > 0 ? `${unresolvedCount} lỗi` : 'Sạch lỗi'}</span>
-              </div>
-              <div class="text-xs text-muted mt-3">Đã vững (SRS): <strong>${masteredVocab}</strong> / ${store.getAllVocab().length} từ</div>
-            </div>
-          </div>
-
-          <!-- Smart Recommendation + Chart -->
+          <!-- TẦNG 3: 2 THẺ PHÂN TÍCH GỌN NHẸ -->
           <div class="grid-2">
             <section class="card flex-col gap-3">
               <div class="card-header mb-0">
                 <div>
-                  <h3 class="card-title">Biểu đồ tiến bộ học tập</h3>
-                  <p class="text-xs text-muted">Tự ghi nhận mỗi phút bạn mở &amp; học trực tiếp trên hệ thống</p>
+                  <h3 class="card-title">Biểu đồ học tập (${studyStats.totalHours}h · 🔥 ${state.streak.count || 0} ngày)</h3>
+                  <p class="text-xs text-muted" style="margin:0;">Đã tích lũy ${studyStats.totalMinutes} phút · ${studyStats.totalExercises} bài xong</p>
                 </div>
                 <div class="flex gap-1">
-                  <button type="button" class="btn btn-sm ${chartRange === '7' ? 'btn-primary' : 'btn-ghost'}" data-crange="7">7 ngày</button>
-                  <button type="button" class="btn btn-sm ${chartRange === '30' ? 'btn-primary' : 'btn-ghost'}" data-crange="30">30 ngày</button>
+                  <button type="button" class="btn btn-sm ${chartRange === '7' ? 'btn-primary' : 'btn-ghost'}" data-crange="7">7N</button>
+                  <button type="button" class="btn btn-sm ${chartRange === '30' ? 'btn-primary' : 'btn-ghost'}" data-crange="30">30N</button>
+                  <button type="button" class="btn btn-sm ${chartMetric === 'minutes' ? 'btn-amber' : 'btn-ghost'}" data-cmetric="minutes">Phút</button>
+                  <button type="button" class="btn btn-sm ${chartMetric === 'exercises' ? 'btn-amber' : 'btn-ghost'}" data-cmetric="exercises">Bài</button>
                 </div>
-              </div>
-              <div class="flex gap-2">
-                <button type="button" class="btn btn-sm ${chartMetric === 'minutes' ? 'btn-amber' : 'btn-ghost'}" data-cmetric="minutes">Phút học</button>
-                <button type="button" class="btn btn-sm ${chartMetric === 'exercises' ? 'btn-amber' : 'btn-ghost'}" data-cmetric="exercises">Số bài/đề</button>
               </div>
               ${renderSvgChart(days, chartMetric)}
             </section>
@@ -263,119 +301,75 @@ window.LexiApp.views = window.LexiApp.views || {};
             <section class="flex-col gap-3">
               <div class="card card-accent flex-col gap-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="badge badge-cyan">🎯 Đề xuất bài học tiếp theo</span>
+                  <span class="badge badge-cyan">🎯 Bước tiếp theo đề xuất</span>
                   <span class="badge badge-blue">${esc(rec.badge)}</span>
                 </div>
                 <h3 class="card-title mt-1">${esc(rec.title)}</h3>
-                <p class="text-sm text-muted">${esc(rec.reason)}</p>
-                <div class="mt-2">
+                <p class="text-sm text-muted" style="margin:0;">${esc(rec.reason)}</p>
+                <div class="flex gap-2 flex-wrap mt-2">
                   <button type="button" class="btn btn-sm btn-primary" id="dash-rec-btn">Học ngay →</button>
+                  <button type="button" class="btn btn-sm" data-open-skill="engineering">⚙ 8 Bài đọc Datasheet</button>
                 </div>
               </div>
 
               <div class="card flex-col gap-2">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="card-title" style="font-size:0.98rem;">Kỹ năng cần ưu tiên cải thiện</h3>
-                  <span class="badge badge-amber">Ưu tiên ôn</span>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-semibold text-sm">Từ hôm nay: <strong>${esc(dailyWords[0]?.word || 'make progress')}</strong> — ${esc(dailyWords[0]?.meaning || 'tiến bộ')}</span>
+                  <button type="button" class="btn btn-sm" id="word-sound">🔊 Nghe</button>
                 </div>
-                <p class="text-sm text-muted"><strong>${weakestSkill[1]}</strong> đang thấp nhất trong 4 kỹ năng của bạn. Luyện đều 15 phút mỗi ngày để cân bằng điểm Overall.</p>
-                <div class="flex gap-2 flex-wrap">
-                  <button type="button" class="btn btn-sm" data-open-skill="${weakestSkill[0]}">Luyện ${weakestSkill[1]} →</button>
-                  <button type="button" class="btn btn-sm btn-ghost" data-goto="tests">Mở IELTS Exam Center</button>
+                <div class="flex items-center justify-between gap-2 flex-wrap text-xs text-muted">
+                  <span>Kỹ năng cần kéo lên: <strong>${weakestSkill[1]} (${weakestSkill[2].toFixed(1)})</strong> · Lỗi sai: <strong>${unresolvedCount}</strong></span>
+                  <button type="button" class="btn btn-sm btn-ghost" data-open-skill="${weakestSkill[0]}">Luyện ${weakestSkill[1]} →</button>
                 </div>
               </div>
 
               ${drafts.length > 0 ? `
                 <div class="card card-danger flex items-center justify-between gap-3 flex-wrap">
-                  <div>
-                    <div class="font-semibold text-sm">Bạn có ${drafts.length} bài thi đang làm dở</div>
-                    <div class="text-xs text-muted">Tiếp tục ngay để giữ nguyên thời gian &amp; đáp án đã chọn.</div>
-                  </div>
+                  <span class="font-semibold text-sm">Bạn có ${drafts.length} bài thi đang làm dở</span>
                   <button type="button" class="btn btn-sm btn-primary" data-goto="tests">Tiếp tục →</button>
                 </div>
               ` : ''}
             </section>
           </div>
 
-          <!-- 4 Skills Bands -->
-          <section class="card flex-col gap-3">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title">Chỉ số luyện tập nội bộ · Không phải điểm thi IELTS</h3>
-                <p class="text-xs text-muted">Bấm từng ô để chuyển thẳng tới phòng luyện chuyên sâu</p>
+          <!-- TẦNG PHỤ (MẶC ĐỊNH THU GỌN ĐỂ TRÁNH RỐI MẮT) -->
+          <details class="reader-accordion">
+            <summary>
+              <span>📂 Lối tắt mở rộng · 4 Kỹ năng &amp; 6 Phase Tiếng Anh (${completedChaptersCount}/${allChapters.length} bài)</span>
+              <span class="text-xs text-muted">Bấm để mở rộng</span>
+            </summary>
+            <div class="reader-accordion-body flex-col gap-4">
+              <div class="flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm" data-goto="daily-vocab">🗂 Học từ SRS</button>
+                <button type="button" class="btn btn-sm" data-jump-club="cards">🃏 Flashcard</button>
+                <button type="button" class="btn btn-sm" data-jump-club="radio">📻 Radio</button>
+                <button type="button" class="btn btn-sm" data-goto="tests">🎓 Phòng thi IELTS/TOEIC</button>
+                <button type="button" class="btn btn-sm" id="dash-placement-btn">🎯 Kiểm tra đầu vào</button>
+                <button type="button" class="btn btn-sm" data-goto="mistakes">⚠ Sổ tay lỗi sai (${unresolvedCount})</button>
               </div>
-              <button type="button" class="btn btn-sm btn-primary" data-goto="skills">Mở phòng 4 kỹ năng →</button>
-            </div>
-            <div class="grid-4">
-              ${skillPairs.map(([tab, label, bandVal, meta]) => `
-                <button type="button" class="skill-tile" data-open-skill="${tab}">
-                  <div class="flex items-center justify-between w-full">
-                    <span class="font-semibold text-sm">${label}</span>
-                    <span class="badge badge-blue">${bandVal.toFixed(1)}</span>
-                  </div>
-                  <div class="progress-track mt-2">
-                    <div class="progress-fill" style="width:${Math.min(100, Math.round((bandVal / targetBand) * 100))}%"></div>
-                  </div>
-                  <div class="text-xs text-tertiary mt-2">${meta}</div>
-                </button>
-              `).join('')}
-            </div>
-          </section>
-
-          <!-- Daily Schedule & 6-Phase Snapshot -->
-          <div class="grid-2">
-            <section class="card flex-col gap-3">
-              <div class="card-header mb-0">
-                <h3 class="card-title">Lịch học hôm nay (${today.split('-').reverse().join('/')})</h3>
-                <span class="badge badge-cyan">3 nhiệm vụ</span>
+              <div class="grid-4">
+                ${skillPairs.map(([tab, label, bandVal]) => `
+                  <button type="button" class="skill-tile" data-open-skill="${tab}">
+                    <div class="flex items-center justify-between w-full">
+                      <span class="font-semibold text-sm">${label}</span>
+                      <span class="badge badge-blue">${bandVal.toFixed(1)}</span>
+                    </div>
+                    <div class="progress-track mt-2">
+                      <div class="progress-fill" style="width:${Math.min(100, Math.round((bandVal / targetBand) * 100))}%"></div>
+                    </div>
+                  </button>
+                `).join('')}
               </div>
-              <div class="checklist-item ${vocabDoneToday ? 'done' : ''}">
-                <div class="flex items-center gap-3">
-                  <span class="checklist-check">${vocabDoneToday ? '✓' : ''}</span>
-                  <div>
-                    <div class="font-semibold text-sm">Từ vựng Master (SRS)</div>
-                    <div class="text-xs text-muted">Đã ôn ${learnedToday}/${totalDaily} từ hôm nay</div>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-sm" data-goto="daily-vocab">Học ngay</button>
-              </div>
-              <div class="checklist-item ${grammarDoneToday ? 'done' : ''}">
-                <div class="flex items-center gap-3">
-                  <span class="checklist-check">${grammarDoneToday ? '✓' : ''}</span>
-                  <div>
-                    <div class="font-semibold text-sm">Ngữ pháp Master &amp; Lộ trình</div>
-                    <div class="text-xs text-muted">${grammarDoneToday ? 'Đã hoàn thành hôm nay!' : 'Đọc 1 chuyên đề & làm bài tập'}</div>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-sm" data-goto="grammar">Mở Ngữ pháp</button>
-              </div>
-              <div class="checklist-item ${mistakeDoneToday ? 'done' : ''}">
-                <div class="flex items-center gap-3">
-                  <span class="checklist-check">${mistakeDoneToday ? '✓' : ''}</span>
-                  <div>
-                    <div class="font-semibold text-sm">Ôn Sổ tay lỗi sai</div>
-                    <div class="text-xs text-muted">${unresolvedCount > 0 ? `Còn ${unresolvedCount} lỗi cần sửa` : 'Không có lỗi tồn đọng'}</div>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-sm ${unresolvedCount > 0 ? 'btn-danger-outline' : ''}" data-goto="mistakes">Xem lỗi</button>
-              </div>
-            </section>
-
-            <section class="card flex-col gap-3">
-              <div class="card-header mb-0">
-                <h3 class="card-title">Lộ trình 6 Phase (A0 → IELTS 8.0+)</h3>
-                <button type="button" class="btn btn-sm btn-ghost" data-goto="roadmap">Xem chi tiết →</button>
-              </div>
-              <div class="flex-col gap-2">
+              <div class="grid-3">
                 ${stages.map((s) => {
                   const done = s.chapters.filter((ch) => state.completedChapters[ch.id] && state.completedChapters[ch.id].completedAt).length;
                   const pct = Math.round((done / Math.max(1, s.chapters.length)) * 100);
                   return `
                     <button type="button" class="checklist-item" style="width:100%; text-align:left; cursor:pointer;" data-open-stage="${s.id}">
                       <div style="flex:1;">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                          <span class="font-semibold text-sm">${esc(s.code)} · ${esc(s.cefr)}</span>
-                          <span class="text-xs text-muted">${done}/${s.chapters.length} (${pct}%)</span>
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-semibold text-xs">${esc(s.code)} · ${esc(s.cefr)}</span>
+                          <span class="text-xs text-muted">${done}/${s.chapters.length}</span>
                         </div>
                         <div class="progress-track mt-1"><div class="progress-fill" style="width:${pct}%"></div></div>
                       </div>
@@ -383,27 +377,85 @@ window.LexiApp.views = window.LexiApp.views || {};
                   `;
                 }).join('')}
               </div>
-            </section>
-          </div>
+            </div>
+          </details>
         </div>
       `;
 
-      container.querySelector('#dash-placement-btn').addEventListener('click', () => window.LexiApp.navigate('tests', { launchTestId: 'test-placement' }));
-      container.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
-        const {jump,section}=b.dataset;
-        window.LexiApp.navigate(jump,jump==='club'?{mode:section}:{tab:section});
+      // Bindings
+      container.querySelectorAll('[data-goto]').forEach((btn) => {
+        btn.addEventListener('click', () => window.LexiApp.navigate(btn.getAttribute('data-goto')));
       });
-      container.querySelector('#word-sound').onclick=()=>window.LexiApp.speech.speak(dailyWords[0]?.word||'make progress');
-      container.querySelector('#dash-rec-btn').addEventListener('click', () => window.LexiApp.navigate(rec.route, rec.params));
+      container.querySelectorAll('[data-open-skill]').forEach((btn) => {
+        btn.addEventListener('click', () => window.LexiApp.navigate('skills', { tab: btn.getAttribute('data-open-skill') }));
+      });
+      container.querySelectorAll('[data-jump-emb]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-jump-emb');
+          const rmSub = btn.getAttribute('data-rm-sub');
+          window.LexiApp.navigate('embedded', rmSub ? { tab, sub: rmSub } : { tab });
+        });
+      });
+      container.querySelectorAll('[data-jump-pcb]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.LexiApp.navigate('embedded', { tab: 'pcb', sub: btn.getAttribute('data-jump-pcb') });
+        });
+      });
+      container.querySelectorAll('[data-jump-club]').forEach((btn) => {
+        btn.addEventListener('click', () => window.LexiApp.navigate('club', { mode: btn.getAttribute('data-jump-club') }));
+      });
+      container.querySelectorAll('[data-open-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => window.LexiApp.navigate('roadmap', { stageId: Number(btn.getAttribute('data-open-stage')) }));
+      });
+      const placementBtn = container.querySelector('#dash-placement-btn');
+      if (placementBtn) placementBtn.addEventListener('click', () => window.LexiApp.navigate('tests', { launchTestId: 'test-placement' }));
+      const recBtn = container.querySelector('#dash-rec-btn');
+      if (recBtn) recBtn.addEventListener('click', () => window.LexiApp.navigate(rec.route, rec.params));
+      const wordSoundBtn = container.querySelector('#word-sound');
+      if (wordSoundBtn) wordSoundBtn.addEventListener('click', () => window.LexiApp.speech.speak(dailyWords[0]?.word || 'make progress'));
+
       container.querySelectorAll('[data-crange]').forEach((b) => b.addEventListener('click', () => { chartRange = b.getAttribute('data-crange'); paint(); }));
       container.querySelectorAll('[data-cmetric]').forEach((b) => b.addEventListener('click', () => { chartMetric = b.getAttribute('data-cmetric'); paint(); }));
-      container.querySelectorAll('[data-goto]').forEach((btn) => btn.addEventListener('click', () => window.LexiApp.navigate(btn.getAttribute('data-goto'))));
-      container.querySelectorAll('[data-open-stage]').forEach((btn) => btn.addEventListener('click', () => window.LexiApp.navigate('roadmap', { stageId: Number(btn.getAttribute('data-open-stage')) })));
-      container.querySelectorAll('[data-open-skill]').forEach((btn) => btn.addEventListener('click', () => window.LexiApp.navigate('skills', { tab: btn.getAttribute('data-open-skill') })));
+
+      // Daily 3-Pillar Checks & Navigation
+      container.querySelectorAll('[data-dual-check]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (store.toggleDualDailyCheck) {
+            store.toggleDualDailyCheck(btn.getAttribute('data-dual-check'));
+            paint();
+          }
+        });
+      });
+      container.querySelectorAll('[data-dual-open]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sl = dualSlots.find((x) => x.id === btn.getAttribute('data-dual-open'));
+          if (sl) window.LexiApp.navigate(sl.route, sl.params || {});
+        });
+      });
+
+      // Pomodoro Controls
+      container.querySelectorAll('[data-pomo-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopTimer();
+          pomoMode = btn.getAttribute('data-pomo-mode');
+          pomoSecondsLeft = (pomoMode === '50' ? 50 : 25) * 60;
+          paint();
+        });
+      });
+      const toggleBtn = container.querySelector('#pomo-toggle-btn');
+      if (toggleBtn) toggleBtn.addEventListener('click', () => { if (pomoRunning) stopTimer(); else startTimer(); });
+      const resetBtn = container.querySelector('#pomo-reset-btn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          stopTimer();
+          pomoSecondsLeft = (pomoMode === '50' ? 50 : 25) * 60;
+          updateClockDom();
+        });
+      }
     }
 
     paint();
   }
 
-  window.LexiApp.views.dashboard = { render };
+  window.LexiApp.views.dashboard = { render, cleanup };
 })();
