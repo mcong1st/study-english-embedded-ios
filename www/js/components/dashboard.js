@@ -164,14 +164,17 @@ window.LexiApp.views = window.LexiApp.views || {};
                 ${cloudUser ? `<span class="auth-hero-pill">⚡ +${bannerXpWeek.toLocaleString('vi-VN')} XP tuần này</span>` : ''}
                 <span class="auth-hero-pill">🔥 Chuỗi ${state.streak.count || 0} ngày</span>
               </div>
-              <h2 style="margin:0.2rem 0 0;font-size:1.38rem;color:#fff;">Chào ${greetingName} — Hôm nay bứt phá cả 3 trụ cột!</h2>
-              <p class="text-xs" style="opacity:0.9;margin:0;">Tiếng Anh A0→8.0+ (24 chương) · Lập trình Nhúng A→B (70 bài) · Thiết kế Mạch PCB (12 cấp 2–8L)</p>
+              <h2 style="margin:0.2rem 0 0;font-size:1.38rem;color:#fff;">Study Master Academy · Chào ${greetingName}!</h2>
+              <p class="text-xs" style="opacity:0.92;margin:0;">English A0→8.5 (24 chương) · Embedded (70 bài · 12 Debug) · PCB (12 cấp · 16 Máy tính · 16 Dự án)</p>
             </div>
             <div class="flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm" data-goto="academy" style="background:#fff;color:#312e81;font-weight:700;">🎓 Bài tập · Lab · Capstone</button>
-              <button type="button" class="btn btn-sm" data-goto="leaderboard" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);font-weight:700;">🏆 BXH XP Tuần</button>
-              <button type="button" class="btn btn-sm" id="dash-theme-btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);">🎨 5 Chủ đề màu</button>
-              ${!cloudUser ? `<button type="button" class="btn btn-sm" id="dash-auth-btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;border:none;font-weight:700;">🔐 Đăng nhập / Đăng ký</button>` : ''}
+              <button type="button" class="btn btn-sm" data-goto="practice" style="background:#fff;color:#312e81;font-weight:700;">🧮 16 Máy tính &amp; 12 Debug</button>
+              <button type="button" class="btn btn-sm" data-goto="tech-english" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.34);font-weight:700;">🌐 Eng × Tech (15)</button>
+              <button type="button" class="btn btn-sm" data-goto="analytics" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.34);font-weight:700;">📊 21 Kỹ năng</button>
+              <button type="button" class="btn btn-sm" data-goto="academy" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);font-weight:700;">🎓 16 Dự án &amp; Capstone</button>
+              <button type="button" class="btn btn-sm" data-goto="leaderboard" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);">🏆 BXH XP</button>
+              <button type="button" class="btn btn-sm" id="dash-theme-btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);">🎨 5 Chủ đề</button>
+              ${!cloudUser ? `<button type="button" class="btn btn-sm" id="dash-auth-btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;border:none;font-weight:700;">🔐 Đăng nhập</button>` : ''}
             </div>
           </section>
 

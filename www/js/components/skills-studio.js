@@ -1752,6 +1752,250 @@ window.LexiApp.views = window.LexiApp.views || {};
       if (goVocab) goVocab.addEventListener('click', () => window.LexiApp.navigate('embedded', { tab: 'english' }));
     }
 
+    function paintPronunciationStudio(panel) {
+      const pw = window.LexiApp.ENGLISH_PRON_WRITING_V36 || { minimalPairs: [], stressConnected: [] };
+      const doneMap = (store.getLmsState && store.getLmsState().pronunciationDone) || {};
+      let mediaRecorder = null;
+      let chunks = [];
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          <div class="card flex-col gap-2" style="border-left:4px solid var(--accent-primary);">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 class="card-title">🔊 Pronunciation Studio — 18 Minimal Pairs &amp; Connected Speech</h3>
+                <p class="text-xs text-muted" style="margin:2px 0 0;">Luyện phân biệt các cặp âm người Việt hay nhầm nhất, trọng âm từ/câu, nối âm và tự ghi âm đối chiếu giọng chuẩn UK/US.</p>
+              </div>
+              <span class="badge badge-green">Đã luyện: ${Object.keys(doneMap).length}/${pw.minimalPairs.length + pw.stressConnected.length}</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap pt-2" style="border-top:1px solid var(--border-subtle);">
+              <button type="button" class="btn btn-sm btn-primary" id="pr-rec-start">🎙 Ghi âm tự nghe lại</button>
+              <button type="button" class="btn btn-sm" id="pr-rec-stop" disabled>⏹ Dừng ghi</button>
+              <audio id="pr-rec-audio" controls style="display:none;height:32px;"></audio>
+              <span class="text-xs text-muted" id="pr-rec-note">Lưu ý trung thực: bản ghi âm cục bộ dùng để bạn tự nghe đối chiếu phát âm — ứng dụng không bịa điểm AI phát âm khi chưa có mô hình chấm âm vị chuẩn.</span>
+            </div>
+          </div>
+
+          <h4 style="margin:0;font-size:0.95rem;font-weight:800;">1. 18 Cặp âm dễ nhầm (Minimal Pairs — Bấm từng từ để nghe so sánh)</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px;">
+            ${pw.minimalPairs.map((mp) => {
+              const ok = Boolean(doneMap[mp.id]);
+              return `
+                <div class="card card-muted flex-col gap-2" style="padding:12px;border-color:${ok ? '#10b981' : 'var(--border-subtle)'};">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="badge badge-blue mono">${esc(mp.contrast)}</span>
+                    <button type="button" class="btn btn-sm btn-ghost" data-pr-done="${esc(mp.id)}" data-pr-lbl="${esc(mp.a + ' vs ' + mp.b)}">${ok ? '✓ Đã luyện' : '○ Đánh dấu'}</button>
+                  </div>
+                  <div class="grid-2" style="gap:8px;">
+                    <button type="button" class="btn btn-sm" data-pr-say="${esc(mp.a)}" style="flex-direction:column;height:auto;padding:7px;">
+                      <strong>🔊 ${esc(mp.a)}</strong>
+                      <span class="mono text-xs text-muted">${esc(mp.ipaA)}</span>
+                      <span class="text-xs text-muted">${esc(mp.viA)}</span>
+                    </button>
+                    <button type="button" class="btn btn-sm" data-pr-say="${esc(mp.b)}" style="flex-direction:column;height:auto;padding:7px;">
+                      <strong>🔊 ${esc(mp.b)}</strong>
+                      <span class="mono text-xs text-muted">${esc(mp.ipaB)}</span>
+                      <span class="text-xs text-muted">${esc(mp.viB)}</span>
+                    </button>
+                  </div>
+                  <div class="text-xs text-muted">💡 ${esc(mp.tip)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <h4 style="margin:6px 0 0;font-size:0.95rem;font-weight:800;">2. Trọng âm · Nối âm · Weak Forms &amp; Ngữ điệu (Connected Speech)</h4>
+          <div class="flex-col gap-2">
+            ${pw.stressConnected.map((sc) => {
+              const ok = Boolean(doneMap[sc.id]);
+              return `
+                <div class="card card-muted flex-col gap-2" style="padding:12px;">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <span class="badge badge-cyan">${esc(sc.type)}</span>
+                    <div class="flex gap-1">
+                      <button type="button" class="btn btn-sm" data-pr-say="${esc(sc.text.replace(/[_↗↘]/g, ' '))}">🔊 Nghe chuẩn</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-pr-done="${esc(sc.id)}" data-pr-lbl="${esc(sc.type)}">${ok ? '✓ Đã luyện' : '○ Đánh dấu'}</button>
+                    </div>
+                  </div>
+                  <div class="text-sm font-semibold" lang="en">${esc(sc.text)}</div>
+                  <div class="text-xs" style="color:var(--accent-primary);"><strong>Trọng tâm:</strong> ${esc(sc.highlight)}</div>
+                  <div class="text-xs text-muted">${esc(sc.note)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-pr-say]').forEach((b) => b.addEventListener('click', () => {
+        if (window.LexiApp.speech) window.LexiApp.speech.speak(b.getAttribute('data-pr-say'));
+      }));
+      panel.querySelectorAll('[data-pr-done]').forEach((b) => b.addEventListener('click', () => {
+        if (store.markPronunciationDone) store.markPronunciationDone(b.getAttribute('data-pr-done'), b.getAttribute('data-pr-lbl'));
+        paintPronunciationStudio(panel);
+      }));
+
+      const recStart = panel.querySelector('#pr-rec-start');
+      const recStop = panel.querySelector('#pr-rec-stop');
+      const recAudio = panel.querySelector('#pr-rec-audio');
+      if (recStart && recStop) {
+        recStart.addEventListener('click', async () => {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+            window.LexiApp.ui.toast('Trình duyệt hiện tại không hỗ trợ ghi âm MediaRecorder.', 'error');
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            chunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+            mediaRecorder.onstop = () => {
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              recAudio.src = URL.createObjectURL(blob);
+              recAudio.style.display = 'inline-block';
+              stream.getTracks().forEach((t) => t.stop());
+            };
+            mediaRecorder.start();
+            recStart.disabled = true;
+            recStop.disabled = false;
+            window.LexiApp.ui.toast('Đang ghi âm... hãy đọc cặp âm hoặc câu mẫu.');
+          } catch (e) {
+            window.LexiApp.ui.toast('Chưa có quyền truy cập micro trên trình duyệt.', 'error');
+          }
+        });
+        recStop.addEventListener('click', () => {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+          recStart.disabled = false;
+          recStop.disabled = true;
+        });
+      }
+    }
+
+    let wlOutlineIdx = 0;
+    let wlDraft = '';
+    function paintWritingLab(panel) {
+      const pw = window.LexiApp.ENGLISH_PRON_WRITING_V36 || { writingOutlines: [], analyzeWriting: null };
+      const outlines = pw.writingOutlines || [];
+      const cur = outlines[wlOutlineIdx] || outlines[0];
+      const analysis = pw.analyzeWriting ? pw.analyzeWriting(wlDraft, cur ? cur.taskType : 'Task 2') : null;
+      const revs = (store.getLmsState && store.getLmsState().writingRevisions) || [];
+
+      panel.innerHTML = `
+        <div class="flex-col gap-4">
+          <div class="card flex-col gap-3" style="border-left:4px solid #7c3aed;">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 class="card-title">📝 IELTS Writing Outline Builder &amp; Local Heuristic Analyzer</h3>
+                <p class="text-xs text-muted" style="margin:2px 0 0;">Xây dàn ý chuẩn 4 đoạn, kiểm tra từ nối, lặp từ, bẫy ngữ pháp và so sánh lịch sử các bản sửa bài.</p>
+              </div>
+              <span class="badge badge-amber">⚠ Điểm luyện tập cục bộ — KHÔNG thay thế giám khảo IELTS</span>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              ${outlines.map((o, i) => `<button type="button" class="btn btn-sm ${i === wlOutlineIdx ? 'btn-primary' : ''}" data-wl-idx="${i}">${esc(o.taskType)}: ${esc(o.title)}</button>`).join('')}
+            </div>
+            ${cur ? `
+              <div class="card card-muted flex-col gap-2" style="padding:12px;">
+                <div class="text-sm font-semibold" lang="en">Đề luyện mẫu: "${esc(cur.samplePrompt)}"</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+                  ${cur.sections.map((sec) => `
+                    <div style="padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
+                      <div class="text-xs font-semibold" style="color:var(--accent-primary);">${esc(sec.name)}</div>
+                      <div class="text-xs text-muted mt-1">${esc(sec.guide)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="card flex-col gap-3">
+            <textarea id="wl-editor" class="input" rows="8" placeholder="Viết bài luận tiếng Anh theo dàn ý trên (tách đoạn bằng 1 dòng trống để bộ phân tích kiểm tra bố cục 4 đoạn)..." style="width:100%;font-size:0.95rem;line-height:1.6;">${esc(wlDraft)}</textarea>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex gap-2 flex-wrap">
+                <span class="badge ${analysis && analysis.wordCount >= analysis.minTarget ? 'badge-green' : 'badge-amber'}">Số từ: ${analysis ? analysis.wordCount : 0}/${analysis ? analysis.minTarget : 250}</span>
+                <span class="badge">Số đoạn: ${analysis ? analysis.paragraphs : 0}</span>
+                <span class="badge badge-blue">Từ nối học thuật: ${analysis ? analysis.foundCohesive.length : 0}</span>
+                <span class="badge">Độ đa dạng từ vựng: ${analysis ? analysis.lexicalDiversity : 0}%</span>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" class="btn btn-sm btn-primary" id="wl-analyze-btn">🔍 Phân tích ngay</button>
+                <button type="button" class="btn btn-sm" id="wl-save-rev">💾 Lưu bản sửa (Revision)</button>
+              </div>
+            </div>
+
+            ${analysis && analysis.wordCount > 0 ? `
+              <div class="card card-muted flex-col gap-2" style="padding:12px;">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <strong>Chỉ số hoàn thiện cấu trúc cục bộ: ${analysis.heuristicScore}/100</strong>
+                  <span class="text-xs text-muted">Độ dài câu TB: ${analysis.avgSentLen} từ/câu · Cohesive: ${esc(analysis.foundCohesive.join(', ') || 'chưa có')}</span>
+                </div>
+                ${analysis.pitfalls.length ? `
+                  <div class="feedback-block wrong-box text-xs">
+                    <strong>⚠ Lỗi ngữ pháp/từ vựng phát hiện:</strong>
+                    <ul style="margin:4px 0 0;padding-left:1.1rem;">${analysis.pitfalls.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+                  </div>
+                ` : '<div class="text-xs text-success">✓ Không phát hiện lỗi bẫy ngữ pháp phổ biến trong danh sách kiểm tra cục bộ.</div>'}
+                ${analysis.upgrades.length ? `
+                  <div class="text-xs">
+                    <strong>⬆ Gợi ý nâng cấp từ cơ bản lên Band 7.5–8.5:</strong>
+                    ${analysis.upgrades.map((u) => `<span class="badge badge-amber" style="margin:2px;">"${esc(u.word)}" (×${u.count}) → ${esc(u.suggestion)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          ${revs.length ? `
+            <div class="card flex-col gap-2">
+              <h4 style="margin:0;font-size:0.92rem;font-weight:800;">📚 Lịch sử &amp; So sánh Bản sửa bài (Revision History · ${revs.length})</h4>
+              <div class="flex-col gap-2">
+                ${revs.slice(0, 6).map((r) => `
+                  <div class="card card-muted flex items-center justify-between flex-wrap gap-2" style="padding:9px 12px;">
+                    <div class="text-xs">
+                      <strong>${esc(r.taskType)}</strong> · ${esc(r.promptTitle)} · <span class="text-muted">${new Date(r.createdAt).toLocaleString('vi-VN')}</span>
+                    </div>
+                    <div class="flex gap-2 items-center">
+                      <span class="badge">${r.wordCount} từ</span>
+                      <span class="badge badge-blue">Điểm cấu trúc: ${r.heuristicScore}/100</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      panel.querySelectorAll('[data-wl-idx]').forEach((b) => b.addEventListener('click', () => {
+        wlOutlineIdx = Number(b.getAttribute('data-wl-idx')) || 0;
+        paintWritingLab(panel);
+      }));
+      const ed = panel.querySelector('#wl-editor');
+      if (ed) ed.addEventListener('input', () => { wlDraft = ed.value; });
+      const anBtn = panel.querySelector('#wl-analyze-btn');
+      if (anBtn) anBtn.addEventListener('click', () => { if (ed) wlDraft = ed.value; paintWritingLab(panel); });
+      const svBtn = panel.querySelector('#wl-save-rev');
+      if (svBtn) svBtn.addEventListener('click', () => {
+        if (ed) wlDraft = ed.value;
+        const a = pw.analyzeWriting ? pw.analyzeWriting(wlDraft, cur ? cur.taskType : 'Task 2') : { wordCount: 0, heuristicScore: 0 };
+        if (a.wordCount < 20) {
+          window.LexiApp.ui.toast('Hãy viết tối thiểu 20 từ trước khi lưu bản sửa bài.', 'error');
+          return;
+        }
+        if (store.saveWritingRevision) {
+          store.saveWritingRevision({
+            promptTitle: cur ? cur.title : 'IELTS Essay',
+            taskType: cur ? cur.taskType : 'Task 2',
+            text: wlDraft,
+            wordCount: a.wordCount,
+            heuristicScore: a.heuristicScore
+          });
+        }
+        window.LexiApp.ui.toast('Đã lưu bản sửa bài vào lịch sử Writing!', 'success');
+        paintWritingLab(panel);
+      });
+    }
+
     function paint() {
       stopExtras();
       const bands = store.calculateSkillBands();
@@ -1760,12 +2004,12 @@ window.LexiApp.views = window.LexiApp.views || {};
         <div class="flex-col gap-5">
           <div class="flex items-start justify-between flex-wrap gap-3">
             <div>
-              <h2 class="section-heading">Luyện 4 Kỹ năng · Thang Band A0 → 8.0+ · Engineering English</h2>
-              <p class="section-subtitle">Đi từng nấc từ Mất gốc (0.0) → 8.0+, xem câu tiến hóa 5 bậc và đọc hiểu Datasheet/App Note thật.</p>
+              <h2 class="section-heading">Luyện 4 Kỹ năng · Phát âm · Writing Analyzer · Thang Band A0 → 8.0+</h2>
+              <p class="section-subtitle">Đi từng nấc từ Mất gốc (0.0) → 8.0+, luyện 18 cặp âm Minimal Pairs, kiểm tra bố cục bài viết cục bộ và đọc Datasheet thật.</p>
               <button type="button" class="btn btn-primary mt-2" id="fp-open">Chọn band và đề thi IELTS · TOEIC</button>
             </div>
             <div class="flex gap-2 flex-wrap">
-              <span class="badge badge-blue">Nghe: ${bands.listening.toFixed(1)}</span>
+              <span class="badge badge-blue">Nghe (ước lượng): ${bands.listening.toFixed(1)}</span>
               <span class="badge badge-amber">Nói: ${bands.speaking.toFixed(1)}</span>
               <span class="badge badge-green">Đọc: ${bands.reading.toFixed(1)}</span>
               <span class="badge">Viết: ${bands.writing.toFixed(1)}</span>
@@ -1775,8 +2019,10 @@ window.LexiApp.views = window.LexiApp.views || {};
           <div class="tabs" role="tablist" aria-label="Kỹ năng Tiếng Anh A0 đến 8.0+">
             <button type="button" role="tab" class="tab-btn ${activeTab === 'listening' ? 'active' : ''}" data-sk-tab="listening">🎧 Nghe (3 cấp)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'speaking' ? 'active' : ''}" data-sk-tab="speaking">🎙 Nói (3 cấp)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'pronunciation' ? 'active' : ''}" data-sk-tab="pronunciation">🔊 Phát âm &amp; Minimal Pairs</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'reading' ? 'active' : ''}" data-sk-tab="reading">📖 Đọc (${data.reading.length} bài)</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'writing' ? 'active' : ''}" data-sk-tab="writing">✍ Viết (${data.writing.length} đề)</button>
+            <button type="button" role="tab" class="tab-btn ${activeTab === 'writing-lab' ? 'active' : ''}" data-sk-tab="writing-lab">📝 Outline &amp; Analyzer</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'ielts8' ? 'active' : ''}" data-sk-tab="ielts8">🪜 Thang Band A0→8.0+</button>
             <button type="button" role="tab" class="tab-btn ${activeTab === 'engineering' ? 'active' : ''}" data-sk-tab="engineering">⚙ Engineering English</button>
           </div>
@@ -1793,7 +2039,9 @@ window.LexiApp.views = window.LexiApp.views || {};
       const panel = container.querySelector('#skills-panel');
       if (activeTab === 'listening') paintListening(panel);
       else if (activeTab === 'speaking') paintSpeaking(panel);
+      else if (activeTab === 'pronunciation') paintPronunciationStudio(panel);
       else if (activeTab === 'reading') paintReading(panel);
+      else if (activeTab === 'writing-lab') paintWritingLab(panel);
       else if (activeTab === 'ielts8') paintIelts8Lab(panel);
       else if (activeTab === 'engineering') paintEngineeringEnglish(panel);
       else paintWriting(panel);

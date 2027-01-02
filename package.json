@@ -1,8 +1,8 @@
 {
   "name": "study-english-embedded-ios",
-  "version": "1.0.34",
+  "version": "2.0.0",
   "private": true,
-  "description": "Offline iOS WKWebView App (Study English A0->IELTS + Embedded Systems A->B)",
+  "description": "Study Master Academy v2.0 — Offline iOS WKWebView & Windows Portable App (English A0->8.5 + Embedded + PCB Design)",
   "scripts": {
     "cap:sync": "npx cap sync ios"
   },

@@ -10,11 +10,11 @@
   <meta property="og:type" content="website" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Study EN·EMB" />
+  <meta name="apple-mobile-web-app-title" content="Study Master" />
   <link rel="manifest" href="manifest.json?v=33" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-  <title>Study EN · EMB · PCB — A0→8.0+ · Lập trình Nhúng · Thiết kế PCB</title>
+  <title>Study Master Academy v2.0 — English A0→8.5 · Embedded · PCB Design</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet" />
@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="css/club.css" />
   <link rel="stylesheet" href="css/embedded.css?v=31" />
   <link rel="stylesheet" href="css/themes-vibrant.css?v=34" />
+  <link rel="stylesheet" href="css/smooth-v2.css?v=36" />
 </head>
 <body>
   <div class="aurora-backdrop" aria-hidden="true">
@@ -37,10 +38,10 @@
     <aside id="sidebar" class="sidebar" aria-label="Điều hướng chính">
       <div class="sidebar-brand">
         <div class="brand-mark">
-          <div class="brand-crest" aria-hidden="true" style="background:linear-gradient(135deg,#0f294d,#0891b2,#6366f1);color:#fff;">SE</div>
+          <div class="brand-crest" aria-hidden="true" style="background:linear-gradient(135deg,#0f294d,#0891b2,#6366f1);color:#fff;">SM</div>
           <div>
-            <span class="brand-title">Study EN · EMB</span>
-            <span class="brand-subtitle">IELTS 8.0+ · Nhúng · PCB</span>
+            <span class="brand-title">Study Master</span>
+            <span class="brand-subtitle">Academy v2.0 · EN · EMB · PCB</span>
           </div>
         </div>
         <button id="sidebar-close-btn" class="btn btn-ghost btn-icon sidebar-close-btn" type="button" aria-label="Đóng menu">✕</button>
@@ -48,7 +49,7 @@
 
       <!-- 3-Track Workspace Switcher -->
       <div class="ws-switcher ws-switcher-3" role="tablist" aria-label="Chuyển 3 không gian học tập">
-        <button type="button" role="tab" class="ws-switch-btn active" data-ws="english">🇬🇧 A0→8.0</button>
+        <button type="button" role="tab" class="ws-switch-btn active" data-ws="english">🇬🇧 A0→8.5</button>
         <button type="button" role="tab" class="ws-switch-btn" data-ws="embedded">⚡ Nhúng</button>
         <button type="button" role="tab" class="ws-switch-btn" data-ws="pcb">🔌 PCB</button>
       </div>
@@ -72,7 +73,7 @@
       <div id="sidebar-ws-embedded-widget" class="sidebar-band-widget" aria-live="polite" style="border-color:var(--accent-cyan-border);">
         <div class="sidebar-band-row">
           <span class="sidebar-band-label" style="color:var(--accent-cyan);">⚡ Tiến độ Nhúng</span>
-          <span id="sidebar-emb-sub" class="sidebar-band-target">50 Code · 164 Quiz</span>
+          <span id="sidebar-emb-sub" class="sidebar-band-target">50 Code · 12 Debug</span>
         </div>
         <div class="sidebar-band-row mt-1">
           <span id="sidebar-emb-value" class="sidebar-band-value" style="color:var(--accent-cyan);">0%</span>
@@ -101,12 +102,27 @@
       <nav class="sidebar-nav" id="sidebar-nav" aria-label="Danh mục học tập">
         <button class="nav-item active" type="button" data-route="dashboard">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span class="nav-label">Tổng quan 3 Mảng</span>
+          <span class="nav-label">Tổng quan 3 Học viện</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="practice">
+          <span aria-hidden="true">🧮</span>
+          <span class="nav-label">Practice · 16 Calc · 12 Debug</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="tech-english">
+          <span aria-hidden="true">🌐</span>
+          <span class="nav-label">English × Engineering (15)</span>
         </button>
 
         <button class="nav-item" type="button" data-route="academy">
           <span aria-hidden="true">🎓</span>
-          <span class="nav-label">Học viện · Lab · Capstone · LMS</span>
+          <span class="nav-label">12 Lab · 16 Dự án &amp; Capstone</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="analytics">
+          <span aria-hidden="true">📊</span>
+          <span class="nav-label">Năng lực 21 Kỹ năng</span>
         </button>
 
         <button class="nav-item" type="button" data-route="leaderboard">
@@ -413,6 +429,8 @@
   <script defer src="js/data/vocab-oxford-core.js"></script>
   <script defer src="js/data/vocab-ielts-toeic-master.js"></script>
   <script defer src="js/data/ielts-daily-band-packs-v35.js?v=35"></script>
+  <script defer src="js/data/english-pronunciation-writing-v36.js?v=36"></script>
+  <script defer src="js/data/english-engineering-bridge-v36.js?v=36"></script>
   <script defer src="js/data/exam-bank-toeic-ielts.js"></script>
   <script defer src="js/data/toeic-full-listening.js"></script>
   <script defer src="js/data/toeic-full-reading.js"></script>
@@ -462,20 +480,26 @@
   <script defer src="js/data/academy-curricula-v34.js?v=34"></script>
   <script defer src="js/data/academy-exercises-v34.js?v=34"></script>
   <script defer src="js/data/academy-labs-projects-v34.js?v=34"></script>
-  <script defer src="js/firebase-cloud.bundle.js?v=33"></script>
+  <script defer src="js/data/engineering-calculators-v36.js?v=36"></script>
+  <script defer src="js/data/embedded-debugging-v36.js?v=36"></script>
+  <script defer src="js/data/projects-catalog-v36.js?v=36"></script>
+  <script defer src="js/firebase-cloud.bundle.js?v=36"></script>
   <script defer src="js/fx-engine.js?v=33"></script>
   <script defer src="js/speech.js"></script>
-  <script defer src="js/store.js?v=35"></script>
+  <script defer src="js/store.js?v=36"></script>
   <script defer src="js/practice-feedback.js"></script>
   <script defer src="js/components/quiz-engine.js"></script>
-  <script defer src="js/components/exercise-engine.js?v=34"></script>
+  <script defer src="js/components/exercise-engine.js?v=36"></script>
   <script defer src="js/components/auth-view.js?v=33"></script>
   <script defer src="js/components/leaderboard-view.js?v=33"></script>
   <script defer src="js/components/academy-hub.js?v=34"></script>
-  <script defer src="js/components/dashboard.js?v=35"></script>
+  <script defer src="js/components/practice-center.js?v=36"></script>
+  <script defer src="js/components/eng-bridge-view.js?v=36"></script>
+  <script defer src="js/components/analytics-view.js?v=36"></script>
+  <script defer src="js/components/dashboard.js?v=36"></script>
   <script defer src="js/components/roadmap.js?v=29"></script>
   <script defer src="js/components/grammar-view.js?v=31"></script>
-  <script defer src="js/components/skills-studio.js?v=32"></script>
+  <script defer src="js/components/skills-studio.js?v=36"></script>
   <script defer src="js/components/media-studio.js?v=29"></script>
   <script defer src="js/components/real-english.js"></script>
   <script defer src="js/components/ielts-band-vocab-studio.js?v=35"></script>
@@ -485,9 +509,9 @@
   <script defer src="js/components/paper-room.js"></script>
   <script defer src="js/components/tests-view.js?v=29"></script>
   <script defer src="js/components/club.js"></script>
-  <script defer src="js/components/mistake-vault.js?v=29"></script>
-  <script defer src="js/components/settings.js?v=29"></script>
+  <script defer src="js/components/mistake-vault.js?v=36"></script>
+  <script defer src="js/components/settings.js?v=36"></script>
   <script defer src="js/components/embedded-view.js?v=31"></script>
-  <script defer src="js/app.js?v=34"></script>
+  <script defer src="js/app.js?v=36"></script>
 </body>
 </html>

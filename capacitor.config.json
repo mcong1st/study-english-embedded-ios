@@ -1,6 +1,6 @@
 {
   "appId": "vn.studyenglish.embedded",
-  "appName": "Study EN EMB",
+  "appName": "Study Master",
   "webDir": "www",
   "bundledWebRuntime": false,
   "ios": {

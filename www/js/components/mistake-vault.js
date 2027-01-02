@@ -110,11 +110,16 @@ window.LexiApp.views = window.LexiApp.views || {};
           <div class="filter-bar">
             <input type="search" id="mv-search" class="input" placeholder="Tìm theo câu hỏi, chủ điểm, ghi chú..." value="${esc(search)}" />
             <select id="mv-category" class="select" aria-label="Lọc theo loại">
-              <option value="all" ${categoryFilter === 'all' ? 'selected' : ''}>Mọi kỹ năng</option>
-              <option value="grammar" ${categoryFilter === 'grammar' ? 'selected' : ''}>Ngữ pháp</option>
-              <option value="vocab" ${categoryFilter === 'vocab' ? 'selected' : ''}>Từ vựng</option>
-              <option value="listening" ${categoryFilter === 'listening' ? 'selected' : ''}>Nghe (Listening)</option>
-              <option value="reading" ${categoryFilter === 'reading' ? 'selected' : ''}>Đọc (Reading)</option>
+              <option value="all" ${categoryFilter === 'all' ? 'selected' : ''}>Mọi nhóm lỗi (9 loại)</option>
+              <option value="vocab" ${categoryFilter === 'vocab' ? 'selected' : ''}>Từ vựng (Vocabulary)</option>
+              <option value="grammar" ${categoryFilter === 'grammar' ? 'selected' : ''}>Ngữ pháp (Grammar)</option>
+              <option value="listening" ${categoryFilter === 'listening' ? 'selected' : ''}>Nghe &amp; Chép chính tả (Listening)</option>
+              <option value="reading" ${categoryFilter === 'reading' ? 'selected' : ''}>Đọc hiểu (Reading)</option>
+              <option value="writing" ${categoryFilter === 'writing' ? 'selected' : ''}>Viết học thuật (Writing)</option>
+              <option value="code" ${categoryFilter === 'code' ? 'selected' : ''}>Lập trình C / Firmware (Code)</option>
+              <option value="calculation" ${categoryFilter === 'calculation' ? 'selected' : ''}>Tính toán Mạch / Điện tử (Calc)</option>
+              <option value="pcb" ${categoryFilter === 'pcb' ? 'selected' : ''}>Thiết kế PCB / SI / EMC (PCB)</option>
+              <option value="debugging" ${categoryFilter === 'debugging' ? 'selected' : ''}>Chẩn đoán Lỗi (Debugging)</option>
             </select>
             <select id="mv-stage" class="select" aria-label="Lọc theo giai đoạn">
               <option value="all" ${stageFilter === 'all' ? 'selected' : ''}>Tất cả giai đoạn</option>

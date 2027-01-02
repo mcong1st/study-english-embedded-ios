@@ -1,0 +1,139 @@
+/* ==========================================================================
+   Study Master Academy v2.0 — Smooth Micro-Interactions & Refined Readability
+   Calm, hardware-accelerated transitions designed for long study sessions.
+   Respects prefers-reduced-motion automatically.
+   ========================================================================== */
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes smaViewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sma-view-enter {
+  animation: smaViewFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth tactile cards & interactive tiles */
+.card,
+.ws-portal-card,
+.bvs-band-card,
+.match-tile {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.ws-portal-card:hover,
+.bvs-band-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.22);
+}
+
+/* Crisp tactile buttons & tabs */
+.btn,
+.tab-btn,
+.nav-item,
+.reader-tab-btn,
+.pack-size-btn {
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.18s ease;
+}
+
+.btn:hover:not(:disabled),
+.reader-tab-btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled),
+.tab-btn:active,
+.nav-item:active,
+.bvs-band-card:active {
+  transform: scale(0.985);
+}
+
+/* Accessible keyboard focus rings */
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary, #4f46e5);
+  outline-offset: 2px;
+}
+
+/* Smooth touch-scrolling tab strips on narrow mobile screens */
+.tabs {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+}
+
+/* Elevated, legible form inputs */
+.input,
+.select,
+textarea.input {
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, background-color 0.16s ease;
+}
+
+.input:focus,
+.select:focus,
+textarea.input:focus {
+  border-color: var(--accent-primary, #4f46e5);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+/* Smooth progress bar fills */
+.progress-bar-fill,
+.band-progress-fill {
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle polished scrollbar on desktop */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 99px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.55);
+  }
+}
+
+/* Zero distraction / reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .sma-view-enter,
+  .card,
+  .ws-portal-card,
+  .bvs-band-card,
+  .btn,
+  .tab-btn,
+  .nav-item {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -2,18 +2,21 @@ window.LexiApp = window.LexiApp || {};
 
 (function () {
   const ROUTE_TITLES = {
-    dashboard: 'Tổng quan học tập',
-    academy: 'Học viện 3 Trụ cột · Bài tập · Lab · Capstone & LMS',
+    dashboard: 'Study Master Academy — Tổng quan 3 Học viện',
+    academy: 'Học viện 3 Trụ cột · 12 Lab · 16 Dự án & Capstone',
+    practice: 'Practice Center · 16 Máy tính Kỹ thuật · 12 Debugging Academy',
+    'tech-english': 'English × Engineering Studio (15 Chủ đề)',
+    analytics: 'Phân tích Năng lực 21 Kỹ năng (Adaptive LMS)',
     leaderboard: 'Bảng xếp hạng XP tuần & Thành tựu',
     roadmap: 'Lộ trình 6 Phase (A0 → IELTS 8.0+)',
     embedded: 'Kỹ thuật Nhúng (Cơ bản → Nâng cao · A → B)',
     grammar: 'Ngữ pháp',
-    'daily-vocab': 'Kho từ vựng',
-    skills: 'Luyện 4 Kỹ năng (L · S · R · W)',
-    tests: 'Luyện thi IELTS và TOEIC',
+    'daily-vocab': 'Kho từ vựng & Nghe điền Band A0 → 8.5',
+    skills: 'Luyện 4 Kỹ năng · Phát âm · Writing Analyzer',
+    tests: 'Phòng thi IELTS và TOEIC',
     club: 'Flashcard & Radio',
     media: 'Nhạc · Radio · Podcast',
-    mistakes: 'Sổ tay lỗi sai',
+    mistakes: 'Sổ tay lỗi sai (9 Nhóm Liên học viện)',
     settings: 'Hồ sơ và sao lưu'
   };
 
@@ -429,6 +432,9 @@ window.LexiApp = window.LexiApp || {};
     const mainEl = document.getElementById('main-content');
     const view = window.LexiApp.views && window.LexiApp.views[safeRoute];
     if (mainEl && view && typeof view.render === 'function') {
+      mainEl.classList.remove('sma-view-enter');
+      void mainEl.offsetWidth;
+      mainEl.classList.add('sma-view-enter');
       view.render(mainEl, navParams);
     }
 

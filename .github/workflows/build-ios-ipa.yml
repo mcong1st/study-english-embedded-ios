@@ -1,4 +1,4 @@
-name: Build & Release v1.0.34 (IPA + Windows EXE + Web ZIP)
+name: Build & Release v2.0.0 — Study Master Academy (IPA + Windows EXE + Web ZIP)
 
 on:
   push:
@@ -71,7 +71,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Package ARM64 iOS IPA (v1.0.34 Build 34) & Verify Mach-O Binary
+      - name: Package ARM64 iOS IPA (v2.0.0 Build 36) & Verify Mach-O Binary
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -93,9 +93,9 @@ jobs:
           plist_path = os.path.join(app_dir, "Info.plist")
           with open(plist_path, "rb") as f:
               pl = plistlib.load(f)
-          pl["CFBundleDisplayName"] = "Study EN·EMB"
-          pl["CFBundleShortVersionString"] = "1.0.34"
-          pl["CFBundleVersion"] = "34"
+          pl["CFBundleDisplayName"] = "Study Master"
+          pl["CFBundleShortVersionString"] = "2.0.0"
+          pl["CFBundleVersion"] = "36"
           with open(plist_path, "wb") as f:
               plistlib.dump(pl, f, fmt=plistlib.FMT_BINARY)
 
@@ -116,10 +116,12 @@ jobs:
               mach = z.read("Payload/App.app/App")[:4].hex()
               plist = plistlib.loads(z.read("Payload/App.app/Info.plist"))
               assert mach == "cffaedfe", f"Bad Mach-O header: {mach}"
-              assert plist.get("CFBundleShortVersionString") == "1.0.34"
-              assert plist.get("CFBundleVersion") == "34"
-              assert "Payload/App.app/public/js/data/ielts-daily-band-packs-v35.js" in names
-              assert "Payload/App.app/public/js/components/ielts-band-vocab-studio.js" in names
+              assert plist.get("CFBundleShortVersionString") == "2.0.0"
+              assert plist.get("CFBundleVersion") == "36"
+              assert "Payload/App.app/public/js/data/engineering-calculators-v36.js" in names
+              assert "Payload/App.app/public/js/data/embedded-debugging-v36.js" in names
+              assert "Payload/App.app/public/js/components/practice-center.js" in names
+              assert "Payload/App.app/public/js/components/analytics-view.js" in names
               print("CI_IPA_VERIFIED_OK:", mach, plist.get("CFBundleShortVersionString"), "Build", plist.get("CFBundleVersion"), "Files:", len(names))
           PYEOF
           ls -lh StudyEnglishEmbedded.ipa
@@ -132,7 +134,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish GitHub Release v1.0.34
+    name: Publish GitHub Release v2.0.0
     needs: [ build-web-zip, build-win-exe, build-ios-ipa ]
     runs-on: ubuntu-latest
     steps:
@@ -152,28 +154,33 @@ jobs:
           test -s dist-assets/StudyEnglishEmbedded-Win.exe
           test -s dist-assets/study-english-vn-updated.zip
 
-      - name: Publish Release v1.0.34 (IPA + Win EXE + Web ZIP)
+      - name: Publish Release v2.0.0 (IPA + Win EXE + Web ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.34"
+          TAG="v2.0.0"
           NOTES=$(cat <<'EOF'
-          ## Study EN·EMB·PCB v1.0.34 — IELTS Daily Vocab · Sentence Cloze · Listening Dictation Studio (A0 → Band 8.5)
+          ## Study Master Academy v2.0.0 — Comprehensive System Upgrade (English × Embedded Systems × PCB Design)
 
-          ### Điểm mới nổi bật ở bản v1.0.34
-          1. **Lộ trình Từ vựng · Điền câu · Nghe điền chia rõ 6 Band (`A0–3.5` → `4.0–5.0` → `5.5–6.5` → `7.0–7.5` → `8.0` → `8.5 C2`):**
-             - **84 từ vựng trọng tâm có ngữ cảnh IELTS thật** (tích hợp thẳng vào kho **3.959 từ** + Leitner 5 hộp + SRS).
-             - Thanh chọn 6 Band trực quan có tiến độ hoàn thành riêng từng Band, mục tiêu CEFR và lộ trình 3 bước hằng ngày.
-          2. **3 Chế độ luyện tập liên hoàn ngay trên từng Band:**
-             - **📚 Học từ mới & Phát âm:** IPA chuẩn, giọng UK/US (`0.95×` & chậm `0.72×`), câu ngữ cảnh thật, Collocations ăn điểm, từ nâng cấp Band cao & mẹo tránh lỗi.
-             - **✍ Điền từ vào câu (Sentence Cloze):** Che từ trong câu thật (hỗ trợ cả dạng chia thì/số nhiều), gợi ý chữ đầu, nghe câu hỗ trợ. **Trả lời sai hoặc bấm Xem đáp án:** hiện ngay đáp án đúng + IPA + câu đầy đủ tô nổi bật + nghĩa + tự lưu vào **Sổ tay lỗi sai**.
-             - **🎧 Nghe điền câu (Listening Cloze & Full Dictation):** Chuyển linh hoạt giữa *Nghe điền từ* (`A0→6.5`) và *Nghe chép nguyên câu* (`6.5→8.5`) kèm bộ chấm **so sánh từng từ (Word-by-Word LCS Diff)** chỉ rõ từ đúng (xanh), từ thiếu/sai (đỏ) và từ dư (gạch ngang).
-          3. **Giữ trọn hệ sinh thái v1.0.33:** 3 Học viện (IELTS · Embedded 30 chuyên đề · PCB 28 chuyên đề), 7-Type Exercise Engine, 12 Practical Labs, Capstone Digital Dashboard & Embedded Safety System, Aurora Gradient UI 5 chủ đề, Đồng bộ Cloud & BXH XP tuần.
+          ### Điểm nâng cấp cốt lõi ở phiên bản v2.0.0
+          1. **An toàn dữ liệu & Đồng bộ Cloud Lossless (`Schema v2`):**
+             - Sửa triệt để cơ chế `mergeSnapshots()` khi đồng bộ Offline ↔ Cloud: bảo toàn 100% toàn bộ nhánh dữ liệu (`lms`, `skills`, `customVocab`, `testHistory`, `embedded`, `srs`, `mistakes`, `bandVocabDone`, `debugSolved`, `engBridgeDone`).
+             - Tự động tạo bản dự phòng trước nâng cấp (`lexipath_backup_pre_v2`) hỗ trợ Rollback 1-click trong Cài đặt.
+          2. **Engineering Practice Center (`16 Máy tính Kỹ thuật` & `12 Debugging Academy`):**
+             - Đủ 16 máy tính chuyên sâu (Ohm, Power, Voltage Divider, RC, Capacitor, Resistor Color Code, LED, MOSFET Loss, Buck TI SLVA477B, Voltage Drop, IPC-2221 Trace, UART Baud, STM32 Timer, PWM, ADC, CAN Bit Timing CiA 301) — đầy đủ Công thức, Đơn vị SI, Giả định & Giới hạn kỹ thuật.
+             - 12 tình huống Debugging thực chiến (UART, I2C, SPI, CAN Bus-Off, DMA, Timer 2×, Volatile ISR, Buffer Overflow, Cortex-M HardFault, FreeRTOS Stack Overflow, Torn Read Race Condition, IWDG Reset) theo quy trình mở khóa gợi ý từng bước không lộ đáp án trước.
+          3. **English × Engineering Studio (15 Chủ đề) & English Academy Upgrades:**
+             - 15 học phần kỹ thuật song ngữ (MCU, Registers, Interrupts, Timers, DMA, UART, SPI, I2C, CAN, ADC, PWM, Power, PCB, SI, EMI/EMC).
+             - Pronunciation Studio mới (18 Minimal Pairs, Stress/Connected Speech, ghi âm tự nghe lại) + Writing Outline Builder & Local Heuristic Analyzer (phân biệt rõ điểm luyện tập cục bộ với điểm giám khảo IELTS chính thức).
+          4. **16 Dự án Kỹ thuật (5 Beginner · 5 Intermediate · 5 Advanced + Capstone) & Phân tích Năng lực 21 Kỹ năng:**
+             - Bảng Phân tích 21 Kỹ năng tách bạch CEFR, Band luyện đề ước lượng và XP; Sổ tay lỗi sai mở rộng đủ **9 nhóm lỗi liên học viện**.
+          5. **Giao diện mượt mà (`smooth-v2.css`) & Kiểm thử tự động trong repo:**
+             - Chuyển cảnh êm ái, tối ưu đọc lâu, 0px tràn ngang Desktop & iPhone; kèm 4 tài liệu `docs/*.md` và bộ kiểm thử `tests/unit-core.test.mjs` + `tests/e2e-regression.py`.
 
-          ### Trọn bộ 3 file Offline (có hỗ trợ đồng bộ Cloud khi có mạng)
-          - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
-          - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline, tự lưu tiến độ mãi mãi.
-          - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc kéo thả host tĩnh.
+          ### Trọn bộ 3 file Offline (hỗ trợ đồng bộ Cloud khi có mạng)
+          - **iPhone / iPad (`StudyEnglishEmbedded.ipa`):** ARM64 Mach-O (`cffaedfe`, v2.0.0 Build 36, đóng gói web assets v2.0 vào vỏ Capacitor Xcode ARM64 đã kiểm chứng) cài qua TrollStore / SideStore / AltStore / ESign / Sideloadly.
+          - **Windows 10/11 (`StudyEnglishEmbedded-Win.exe`):** 1 file portable chạy thẳng offline.
+          - **Web (`study-english-vn-updated.zip`):** Giải nén mở hoặc host tĩnh.
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -182,12 +189,12 @@ jobs:
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
               --clobber
-            gh release edit "$TAG" --title "Study EN·EMB·PCB v34 (IELTS Vocab & Listening Cloze A0→8.5 · 3-Academy LMS · IPA · EXE · ZIP)" --notes "$NOTES"
+            gh release edit "$TAG" --title "Study Master Academy v2.0.0 (16 Calc · 12 Debug · 15 Eng×Tech · 16 Projects · 21-Skill Analytics · IPA · EXE · ZIP)" --notes "$NOTES"
           else
             gh release create "$TAG" \
               dist-assets/StudyEnglishEmbedded.ipa \
               dist-assets/StudyEnglishEmbedded-Win.exe \
               dist-assets/study-english-vn-updated.zip \
-              --title "Study EN·EMB·PCB v34 (IELTS Vocab & Listening Cloze A0→8.5 · 3-Academy LMS · IPA · EXE · ZIP)" \
+              --title "Study Master Academy v2.0.0 (16 Calc · 12 Debug · 15 Eng×Tech · 16 Projects · 21-Skill Analytics · IPA · EXE · ZIP)" \
               --notes "$NOTES"
           fi

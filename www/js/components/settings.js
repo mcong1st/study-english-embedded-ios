@@ -81,7 +81,10 @@ window.LexiApp.views = window.LexiApp.views || {};
             </form>
           ` : activeTab === 'backup' ? `
             <section class="card flex-col gap-4">
-              <h3 class="card-title">Sao lưu &amp; Khôi phục dữ liệu (100% Riêng tư)</h3>
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="card-title">Sao lưu &amp; Khôi phục dữ liệu (Schema v${state.version || 2} · 100% Riêng tư)</h3>
+                <span class="badge badge-green">✓ Lossless Sync v2.0</span>
+              </div>
               <div class="text-sm text-muted">
                 Trạng thái hiện tại: <strong>${Object.keys(state.completedChapters || {}).length}</strong> chương Tiếng Anh ·
                 <strong>${store.getEmbeddedSummary ? store.getEmbeddedSummary().lessonsDone : 0}</strong> bài Nhúng ·
@@ -96,18 +99,19 @@ window.LexiApp.views = window.LexiApp.views || {};
                   ⬆ Khôi phục từ tệp (.json)
                   <input type="file" id="st-import-input" accept="application/json,.json" class="sr-only" />
                 </label>
+                ${store.hasPreMigrationBackup && store.hasPreMigrationBackup() ? `<button type="button" class="btn btn-ghost" id="st-rollback-btn">↩ Khôi phục bản dự phòng trước nâng cấp v2</button>` : ''}
               </div>
             </section>
           ` : activeTab === 'mobile' ? `
             <section class="card flex-col gap-4">
               <div>
-                <h3 class="card-title">📱 Cài trực tiếp lên iPhone (Toàn màn hình &amp; Học Offline 100%)</h3>
-                <p class="text-xs text-muted mt-1">Ứng dụng đã tích hợp Service Worker Offline (tự lưu toàn bộ 52 bài lý thuyết, 18 sổ tay, 38 bài code, 48 câu phỏng vấn, 100 Quiz &amp; Tiếng Anh vào bộ nhớ máy), không bị Apple khóa hạn 7 ngày như file sideload thông thường.</p>
+                <h3 class="card-title">📱 Cài Study Master Academy lên iPhone (Toàn màn hình &amp; Học Offline 100%)</h3>
+                <p class="text-xs text-muted mt-1">Ứng dụng tích hợp Service Worker Offline tự lưu trọn bộ Tiếng Anh (24 chương, ${store.getAllVocab().length} từ vựng), Nhúng (70 bài, 50 Code tay, 12 Debugging Academy), Thiết kế PCB (12 cấp 2–8L, 16 Máy tính Kỹ thuật, 16 Dự án) vào máy — mở mượt ngay cả khi không có Internet.</p>
               </div>
               <div class="flex-col gap-3 text-sm text-muted">
                 <div class="emb-meta-box" style="background:var(--accent-primary-soft); border-color:var(--accent-primary);">
                   <strong style="color:var(--ink-primary);">Cách 1 (Khuyên dùng · 10 giây trên Safari iPhone — Không cần máy tính):</strong>
-                  <span>Mở trang này bằng <b>Safari</b> trên iPhone → bấm nút <b>Chia sẻ (biểu tượng vuông mũi tên lên)</b> → chọn <b>Thêm vào Màn hình chính (Add to Home Screen)</b> → mở từ icon <b>Study EN·EMB</b> để học toàn màn hình ngay cả khi bật chế độ máy bay!</span>
+                  <span>Mở trang này bằng <b>Safari</b> trên iPhone → bấm nút <b>Chia sẻ (biểu tượng vuông mũi tên lên)</b> → chọn <b>Thêm vào Màn hình chính (Add to Home Screen)</b> → mở từ icon <b>Study Master</b> để học toàn màn hình ngay cả khi bật chế độ máy bay!</span>
                 </div>
                 <div class="emb-meta-box">
                   <strong style="color:var(--ink-primary);">Cách 2 (Cài bằng Hồ sơ Apple <code>.mobileconfig</code> trực tiếp trên iPhone):</strong>
@@ -117,10 +121,10 @@ window.LexiApp.views = window.LexiApp.views || {};
                   </div>
                 </div>
                 <div class="emb-meta-box">
-                  <strong style="color:var(--ink-primary);">Cách 3 (Cài file <code>.ipa</code> gốc qua AltStore / SideStore / TrollStore / ESign):</strong>
-                  <span>Dùng gói mã nguồn <b>Capacitor iOS + GitHub Actions (macOS miễn phí)</b> đi kèm để tự động đóng gói file <code>StudyEnglishEmbedded.ipa</code> chuẩn ARM64 <code>WKWebView</code> mà không cần máy Mac.</span>
+                  <strong style="color:var(--ink-primary);">Cách 3 (Cài file <code>.ipa</code> gốc qua TrollStore / SideStore / AltStore / ESign / Sideloadly):</strong>
+                  <span>Tải file <code>StudyEnglishEmbedded.ipa</code> bản mới nhất từ GitHub Releases — gói Capacitor ARM64 <code>WKWebView</code> chạy 100% offline và tự đồng bộ khi có mạng.</span>
                 </div>
-                <div><strong style="color:var(--ink-primary);">Đồng bộ tiến độ sang máy khác:</strong> Vào tab <strong>Sao lưu &amp; Khôi phục</strong> xuất tệp <code>.json</code> rồi nhập lại sang máy tính / điện thoại khác.</div>
+                <div><strong style="color:var(--ink-primary);">Đồng bộ tiến độ sang máy khác:</strong> Đăng nhập Cloud trên thanh trên cùng hoặc vào tab <strong>Sao lưu &amp; Khôi phục</strong> xuất/nhập tệp <code>.json</code>.</div>
               </div>
             </section>
           ` : `
@@ -196,6 +200,19 @@ window.LexiApp.views = window.LexiApp.views || {};
           };
           reader.readAsText(file, 'utf-8');
           e.target.value = '';
+        });
+      }
+
+      const rbBtn = container.querySelector('#st-rollback-btn');
+      if (rbBtn && store.restorePreMigrationBackup) {
+        rbBtn.addEventListener('click', () => {
+          const ok = store.restorePreMigrationBackup();
+          if (ok) {
+            window.LexiApp.ui.toast('Đã khôi phục bản dự phòng trước nâng cấp v2 thành công!', 'success');
+            paint();
+          } else {
+            window.LexiApp.ui.toast('Không tìm thấy bản dự phòng hợp lệ.', 'error');
+          }
         });
       }
 

@@ -329,6 +329,24 @@ window.LexiApp.components = window.LexiApp.components || {};
             score
           });
         }
+        if (!passed && store && store.recordMistake) {
+          const catMap = { calculation: 'calculation', code: 'code', circuit: 'pcb', pcb: 'pcb', 'ielts-tfng': 'reading', fill: 'vocab', rubric: 'writing', matching: cur.academy === 'pcb' ? 'pcb' : 'grammar' };
+          const tKey = cur.typeOverride || cur.type;
+          store.recordMistake({
+            id: `ex-${cur.id}`,
+            category: catMap[tKey] || (cur.academy === 'embedded' ? 'code' : cur.academy === 'pcb' ? 'pcb' : 'grammar'),
+            topic: `${cur.academy.toUpperCase()} · ${cur.domain}`,
+            prompt: `[${cur.title}] ${cur.prompt || ''}`,
+            options: Array.isArray(cur.options) && cur.options.length ? cur.options : [String(cur.expected != null ? `${cur.expected} ${cur.unit || ''}`.trim() : 'Xem lời giải chi tiết'), 'Câu trả lời chưa đạt yêu cầu'],
+            correctIndex: typeof cur.correctIndex === 'number' ? cur.correctIndex : 0,
+            optionExplanations: [
+              (cur.derivation && cur.derivation.join(' · ')) || msg,
+              `Cần ôn lại: ${msg}`
+            ],
+            ruleSummary: (cur.derivation && cur.derivation[0]) || cur.domain,
+            ieltsTip: cur.ref || ''
+          }, 1, { sourceLabel: `Practice Center (${cur.difficulty})`, stageId: 3 });
+        }
         if (passed && window.LexiApp.fx) window.LexiApp.fx.confetti(38);
         if (passed && window.LexiApp.cloud && window.LexiApp.cloud.logActivity) {
           window.LexiApp.cloud.logActivity(cur.academy, `Đạt bài tập: ${cur.title}`, 25);

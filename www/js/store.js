@@ -2,6 +2,8 @@ window.LexiApp = window.LexiApp || {};
 
 (function () {
   const STORAGE_KEY = 'lexipath_private_v1';
+  const BACKUP_PRE_V2_KEY = 'lexipath_backup_pre_v2';
+  const SCHEMA_VERSION = 2;
 
   function getTodayStr() {
     const now = new Date();
@@ -40,7 +42,7 @@ window.LexiApp = window.LexiApp || {};
 
   function defaultState() {
     return {
-      version: 1,
+      version: SCHEMA_VERSION,
       profile: {
         name: 'Người tự học',
         targetBand: 8.0,
@@ -124,9 +126,28 @@ window.LexiApp = window.LexiApp || {};
         labChecks: {},
         projectMilestones: {},
         bandVocabDone: {},
+        debugSolved: {},
+        engBridgeDone: {},
+        pronunciationDone: {},
+        writingRevisions: [],
         history: []
       }
     };
+  }
+
+  function migrateState(parsed, rawJson) {
+    if (!parsed || typeof parsed !== 'object') return defaultState();
+    const prevVer = Number(parsed.version || 1);
+    if (prevVer < SCHEMA_VERSION && rawJson) {
+      try {
+        if (!localStorage.getItem(BACKUP_PRE_V2_KEY)) {
+          localStorage.setItem(BACKUP_PRE_V2_KEY, rawJson);
+        }
+      } catch (e) { /* ignore quota errors */ }
+    }
+    const merged = deepMerge(defaultState(), parsed);
+    merged.version = SCHEMA_VERSION;
+    return merged;
   }
 
   let state = load();
@@ -136,7 +157,7 @@ window.LexiApp = window.LexiApp || {};
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return deepMerge(defaultState(), parsed);
+      return migrateState(parsed, raw);
     } catch (e) {
       return defaultState();
     }
@@ -157,7 +178,7 @@ window.LexiApp = window.LexiApp || {};
         !Array.isArray(oVal)
       ) {
         // Do not recursively merge dictionary maps (completedChapters, srs, mistakes, skill maps, embedded maps, lms maps)
-        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone', 'bookmarks', 'exerciseAttempts', 'labChecks', 'projectMilestones', 'bandVocabDone'].includes(key)) {
+        if (['completedChapters', 'srs', 'mistakes', 'listeningCompleted', 'dictationCompleted', 'readingCompleted', 'wordListeningDone', 'speakingWordDone', 'speakingSentenceDone', 'completedIds', 'inProgressExams', 'grammarFavorites', 'difficultVocab', 'dailyLog', 'lessons', 'software', 'kits', 'projects', 'projectUrls', 'gate', 'day7', 'monthsEng', 'monthsEmb', 'quizSolved', 'labsDone', 'labDrafts', 'interviewDone', 'pcbChecks', 'dualDailyChecks', 'datasheetDone', 'bookmarks', 'exerciseAttempts', 'labChecks', 'projectMilestones', 'bandVocabDone', 'debugSolved', 'engBridgeDone', 'pronunciationDone'].includes(key)) {
           out[key] = { ...oVal };
         } else {
           out[key] = deepMerge(bVal, oVal);
@@ -1331,6 +1352,173 @@ window.LexiApp = window.LexiApp || {};
     save();
   }
 
+  function markDebugSolved(caseId, score, title) {
+    if (!caseId) return;
+    const lms = getLmsState();
+    if (!lms.debugSolved) lms.debugSolved = {};
+    const prev = lms.debugSolved[caseId] || { attempts: 0, bestScore: 0 };
+    lms.debugSolved[caseId] = {
+      solved: true,
+      bestScore: Math.max(Number(prev.bestScore || 0), Number(score || 100)),
+      attempts: Number(prev.attempts || 0) + 1,
+      updatedAt: new Date().toISOString()
+    };
+    touchStreak();
+    pushLmsHistory({ academy: 'embedded', title: title || `Debug Case: ${caseId}`, kind: 'Debugging Academy', score: score || 100 });
+    save();
+  }
+
+  function markEngBridgeDone(topicId, part, title) {
+    if (!topicId) return;
+    const lms = getLmsState();
+    if (!lms.engBridgeDone) lms.engBridgeDone = {};
+    const prev = lms.engBridgeDone[topicId] || {};
+    lms.engBridgeDone[topicId] = { ...prev, [part || 'read']: true, updatedAt: new Date().toISOString() };
+    touchStreak();
+    pushLmsHistory({ academy: 'english', title: title || `English × Engineering: ${topicId}`, kind: 'English × Engineering', score: 100 });
+    save();
+  }
+
+  function markPronunciationDone(drillId, label) {
+    if (!drillId) return;
+    const lms = getLmsState();
+    if (!lms.pronunciationDone) lms.pronunciationDone = {};
+    lms.pronunciationDone[drillId] = { done: true, updatedAt: new Date().toISOString() };
+    touchStreak();
+    pushLmsHistory({ academy: 'english', title: label || `Pronunciation: ${drillId}`, kind: 'Pronunciation Studio', score: 100 });
+    save();
+  }
+
+  function saveWritingRevision({ promptTitle, taskType, text, wordCount, heuristicScore, notes }) {
+    const lms = getLmsState();
+    if (!Array.isArray(lms.writingRevisions)) lms.writingRevisions = [];
+    const entry = {
+      id: `wrev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      promptTitle: String(promptTitle || 'IELTS Writing Practice').slice(0, 120),
+      taskType: taskType || 'Task 2',
+      text: String(text || '').slice(0, 8000),
+      wordCount: Number(wordCount || 0),
+      heuristicScore: Number(heuristicScore || 0),
+      notes: String(notes || '').slice(0, 500),
+      createdAt: new Date().toISOString()
+    };
+    lms.writingRevisions.unshift(entry);
+    if (lms.writingRevisions.length > 80) lms.writingRevisions = lms.writingRevisions.slice(0, 80);
+    touchStreak();
+    pushLmsHistory({ academy: 'english', title: `Writing Revision (${entry.taskType}): ${entry.wordCount} words`, kind: 'Writing Studio', score: entry.heuristicScore });
+    save();
+    return entry;
+  }
+
+  function hasPreMigrationBackup() {
+    try { return Boolean(localStorage.getItem(BACKUP_PRE_V2_KEY)); } catch (e) { return false; }
+  }
+
+  function restorePreMigrationBackup() {
+    try {
+      const raw = localStorage.getItem(BACKUP_PRE_V2_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      state = deepMerge(defaultState(), parsed);
+      state.version = SCHEMA_VERSION;
+      save();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getCompetencyBreakdown() {
+    const lms = getLmsState();
+    const emb = getEmbeddedState();
+    const sk = state.skills || {};
+    const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
+    const mistakes = getMistakesList();
+    const unresolvedByCat = {};
+    mistakes.filter((m) => m.status === 'unresolved').forEach((m) => {
+      const c = m.category || 'other';
+      unresolvedByCat[c] = (unresolvedByCat[c] || 0) + 1;
+    });
+
+    const chaptersDone = Object.values(state.completedChapters || {}).filter((c) => c && (c.grammarRead || c.completedAt)).length;
+    const masteredSrs = Object.values(state.srs || {}).filter((e) => e && e.level >= 2).length;
+    const bandDone = Object.keys(lms.bandVocabDone || {}).length;
+    const pronDone = Object.keys(lms.pronunciationDone || {}).length + Object.keys(sk.speakingWordDone || {}).length;
+    const listenDone = Object.keys(sk.listeningCompleted || {}).length + Object.keys(sk.dictationCompleted || {}).length;
+    const readDone = Object.keys(sk.readingCompleted || {}).length;
+    const writeDone = (sk.writingEssays || []).length + (lms.writingRevisions || []).length;
+    const speakDone = (sk.speakingLogs || []).length + Object.keys(sk.speakingSentenceDone || {}).length;
+
+    const embLessonsDone = Object.values(emb.lessons || {}).filter(Boolean).length;
+    const embLabsDone = Object.values(emb.labsDone || {}).filter(Boolean).length;
+    const embQuizDone = Object.values(emb.quizSolved || {}).filter(Boolean).length;
+    const debugDone = Object.values(lms.debugSolved || {}).filter((d) => d && d.solved).length;
+    const pcbChecks = Object.values(emb.pcbChecks || {}).filter(Boolean).length;
+    const labChecks = Object.values(lms.labChecks || {}).filter(Boolean).length;
+    const projMilestones = Object.values(lms.projectMilestones || {}).filter(Boolean).length;
+    const attempts = Object.values(lms.exerciseAttempts || {});
+    const passedByAc = (ac) => attempts.filter((a) => a && a.academy === ac && a.passed).length;
+
+    // Separate CEFR Stage (curriculum progression) vs Estimated Practice Band (test performance only)
+    const phase = window.LexiApp.roadmapPhase ? window.LexiApp.roadmapPhase(state) : { id: 0, cefr: 'A0' };
+    const testScores = (state.testHistory || []).filter((t) => typeof t.percentage === 'number');
+    const avgTestPct = testScores.length ? testScores.reduce((s, t) => s + t.percentage, 0) / testScores.length : null;
+    const estimatedPracticeBand = avgTestPct === null ? null : Number(Math.min(8.5, Math.max(3.0, 3.0 + (avgTestPct / 100) * 5.5)).toFixed(1));
+
+    const english = [
+      { id: 'en-listening', label: 'Listening', pct: clamp((listenDone / 24) * 100), mistakes: unresolvedByCat.listening || 0 },
+      { id: 'en-speaking', label: 'Speaking', pct: clamp((speakDone / 18) * 100), mistakes: 0 },
+      { id: 'en-reading', label: 'Reading', pct: clamp((readDone / 16) * 100), mistakes: unresolvedByCat.reading || 0 },
+      { id: 'en-writing', label: 'Writing', pct: clamp((writeDone / 12) * 100), mistakes: unresolvedByCat.writing || 0 },
+      { id: 'en-grammar', label: 'Grammar', pct: clamp((chaptersDone / 24) * 100), mistakes: unresolvedByCat.grammar || 0 },
+      { id: 'en-vocab', label: 'Vocabulary (SRS + Band)', pct: clamp(((masteredSrs + bandDone * 2) / 140) * 100), mistakes: unresolvedByCat.vocab || 0 },
+      { id: 'en-pron', label: 'Pronunciation', pct: clamp((pronDone / 24) * 100), mistakes: 0 }
+    ];
+
+    const embedded = [
+      { id: 'emb-c', label: 'C Programming', pct: clamp(((embLabsDone + passedByAc('embedded') * 2) / 25) * 100), mistakes: unresolvedByCat.code || 0 },
+      { id: 'emb-mcu', label: 'MCU Architecture', pct: clamp((embLessonsDone / 35) * 100), mistakes: 0 },
+      { id: 'emb-periph', label: 'Peripheral Programming', pct: clamp(((embLabsDone + labChecks) / 30) * 100), mistakes: 0 },
+      { id: 'emb-comm', label: 'Communication (UART/SPI/I2C/CAN)', pct: clamp(((embQuizDone / 40) * 60) + (Object.keys(lms.engBridgeDone || {}).length / 15) * 40), mistakes: 0 },
+      { id: 'emb-rtos', label: 'RTOS & Concurrency', pct: clamp((embLessonsDone / 70) * 70 + (debugDone / 12) * 30), mistakes: 0 },
+      { id: 'emb-debug', label: 'Debugging Academy', pct: clamp((debugDone / 12) * 100), mistakes: unresolvedByCat.debugging || 0 },
+      { id: 'emb-fw', label: 'Firmware Architecture', pct: clamp(((projMilestones + embLabsDone) / 28) * 100), mistakes: 0 }
+    ];
+
+    const pcb = [
+      { id: 'pcb-elec', label: 'Electronics Fundamentals', pct: clamp(((passedByAc('pcb') * 4 + embQuizDone) / 40) * 100), mistakes: unresolvedByCat.calculation || 0 },
+      { id: 'pcb-circuit', label: 'Circuit Analysis', pct: clamp(((passedByAc('pcb') * 5 + labChecks) / 24) * 100), mistakes: unresolvedByCat.calculation || 0 },
+      { id: 'pcb-power', label: 'Power Supply Design', pct: clamp((labChecks / 20) * 100), mistakes: 0 },
+      { id: 'pcb-sch', label: 'Schematic Design', pct: clamp(((pcbChecks + projMilestones) / 26) * 100), mistakes: unresolvedByCat.pcb || 0 },
+      { id: 'pcb-layout', label: 'PCB Layout (2–8L)', pct: clamp((pcbChecks / 26) * 100), mistakes: unresolvedByCat.pcb || 0 },
+      { id: 'pcb-sipi', label: 'Signal & Power Integrity', pct: clamp(((pcbChecks * 0.6 + passedByAc('pcb') * 3) / 22) * 100), mistakes: 0 },
+      { id: 'pcb-mfg', label: 'DFM & Manufacturing', pct: clamp((pcbChecks / 26) * 100), mistakes: 0 }
+    ];
+
+    const allSkills = [
+      ...english.map((s) => ({ ...s, academy: 'English' })),
+      ...embedded.map((s) => ({ ...s, academy: 'Embedded' })),
+      ...pcb.map((s) => ({ ...s, academy: 'PCB' }))
+    ];
+    const weakest = allSkills
+      .slice()
+      .sort((a, b) => (b.mistakes * 20 - a.pct) - (a.mistakes * 20 - b.pct))
+      .slice(0, 4);
+
+    return {
+      schemaVersion: state.version || SCHEMA_VERSION,
+      cefrStage: phase.cefr || 'A0',
+      phaseNumber: (phase.id || 0) + 1,
+      estimatedPracticeBand,
+      practiceTestsTaken: testScores.length,
+      english,
+      embedded,
+      pcb,
+      weakest,
+      unresolvedMistakesTotal: mistakes.filter((m) => m.status === 'unresolved').length
+    };
+  }
+
   function resetAllData() {
     state = defaultState();
     ensureDailyPack();
@@ -1339,6 +1527,8 @@ window.LexiApp = window.LexiApp || {};
 
   window.LexiApp.store = {
     STORAGE_KEY,
+    SCHEMA_VERSION,
+    migrateState,
     getTodayStr,
     getState: () => state,
     getProfile: () => state.profile,
@@ -1417,6 +1607,13 @@ window.LexiApp = window.LexiApp || {};
     getLmsCompetencySummary,
     getBandVocabDone,
     markBandVocabDone,
+    markDebugSolved,
+    markEngBridgeDone,
+    markPronunciationDone,
+    saveWritingRevision,
+    hasPreMigrationBackup,
+    restorePreMigrationBackup,
+    getCompetencyBreakdown,
     resetAllData,
     touchStreak
   };
