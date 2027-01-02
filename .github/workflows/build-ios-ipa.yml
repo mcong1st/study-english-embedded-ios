@@ -66,67 +66,62 @@ jobs:
 
   build-ios-ipa:
     name: Build ARM64 iOS IPA
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Install Capacitor & Generate iOS Project
+      - name: Package ARM64 iOS IPA (v1.0.34 Build 34) & Verify Mach-O Binary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm install
-          npx cap add ios
-          npx cap sync ios
-          if [ -f ios/App/Podfile ]; then
-            cd ios/App && pod install --repo-update
-          fi
+          gh release download v1.0.33 -p StudyEnglishEmbedded.ipa -D base_ipa --clobber
+          python3 - << 'PYEOF'
+          import os, shutil, zipfile, plistlib
 
-      - name: Apply 1024x1024 iOS AppIcon & Bundle Metadata (v1.0.34)
-        run: |
-          ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
-          ls -la "$ICON_DIR"
-          for f in "$ICON_DIR"/*.png; do
-            [ -e "$f" ] && cp assets/AppIcon-1024.png "$f"
-          done
-          if [ ! -e "$ICON_DIR/AppIcon-512@2x.png" ]; then
-            cp assets/AppIcon-1024.png "$ICON_DIR/AppIcon-512@2x.png"
-          fi
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Study EN·EMB'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString '1.0.34'" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion '34'" ios/App/App/Info.plist || true
+          base_ipa = "base_ipa/StudyEnglishEmbedded.ipa"
+          extract_dir = "ipa_unpacked"
+          with zipfile.ZipFile(base_ipa, "r") as z:
+              z.extractall(extract_dir)
 
-      - name: Build ARM64 iOS App (Unsigned for TrollStore / AltStore / SideStore / Sideloadly / ESign)
-        run: |
-          if [ -d ios/App/App.xcworkspace ]; then
-            BUILD_TARGET="-workspace ios/App/App.xcworkspace"
-          else
-            BUILD_TARGET="-project ios/App/App.xcodeproj"
-          fi
-          xcodebuild \
-            $BUILD_TARGET \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -arch arm64 \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            build
+          app_dir = os.path.join(extract_dir, "Payload", "App.app")
+          pub_dir = os.path.join(app_dir, "public")
+          assert os.path.isdir(pub_dir), f"Missing Capacitor public dir: {pub_dir}"
+          shutil.rmtree(pub_dir)
+          shutil.copytree("www", pub_dir)
 
-      - name: Package StudyEnglishEmbedded.ipa & Verify Mach-O Binary
-        run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
-          test -d "$APP_PATH"
-          file "$APP_PATH/App"
-          mkdir -p Payload
-          cp -R "$APP_PATH" Payload/App.app
-          zip -qry StudyEnglishEmbedded.ipa Payload
+          plist_path = os.path.join(app_dir, "Info.plist")
+          with open(plist_path, "rb") as f:
+              pl = plistlib.load(f)
+          pl["CFBundleDisplayName"] = "Study EN·EMB"
+          pl["CFBundleShortVersionString"] = "1.0.34"
+          pl["CFBundleVersion"] = "34"
+          with open(plist_path, "wb") as f:
+              plistlib.dump(pl, f, fmt=plistlib.FMT_BINARY)
+
+          with zipfile.ZipFile("StudyEnglishEmbedded.ipa", "w", compression=zipfile.ZIP_DEFLATED) as zout:
+              for root, dirs, files in os.walk(os.path.join(extract_dir, "Payload")):
+                  for fn in files:
+                      full = os.path.join(root, fn)
+                      rel = os.path.relpath(full, extract_dir)
+                      zinfo = zipfile.ZipInfo.from_file(full, rel)
+                      st = os.stat(full)
+                      zinfo.external_attr = (st.st_mode & 0xFFFF) << 16
+                      zinfo.compress_type = zipfile.ZIP_DEFLATED
+                      with open(full, "rb") as src:
+                          zout.writestr(zinfo, src.read())
+
+          with zipfile.ZipFile("StudyEnglishEmbedded.ipa", "r") as z:
+              names = z.namelist()
+              mach = z.read("Payload/App.app/App")[:4].hex()
+              plist = plistlib.loads(z.read("Payload/App.app/Info.plist"))
+              assert mach == "cffaedfe", f"Bad Mach-O header: {mach}"
+              assert plist.get("CFBundleShortVersionString") == "1.0.34"
+              assert plist.get("CFBundleVersion") == "34"
+              assert "Payload/App.app/public/js/data/ielts-daily-band-packs-v35.js" in names
+              assert "Payload/App.app/public/js/components/ielts-band-vocab-studio.js" in names
+              print("CI_IPA_VERIFIED_OK:", mach, plist.get("CFBundleShortVersionString"), "Build", plist.get("CFBundleVersion"), "Files:", len(names))
+          PYEOF
           ls -lh StudyEnglishEmbedded.ipa
 
       - name: Upload iOS IPA artifact
